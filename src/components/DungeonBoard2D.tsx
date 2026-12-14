@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HERO_CLASSES } from '../data/heroes';
-import { MONSTERS } from '../data/monsters';
-import type { BattleState, HeroClassId } from '../types/game';
+import type { BattleState, HeroActor, HeroClassId, MonsterInstance } from '../types/game';
 import { CONDITION_LABEL_KO, assetUrl } from '../utils/assets';
+import type { HoverPreviewPayload } from './HoverPreviewOverlay';
 
 interface DungeonBoard2DProps {
   state: BattleState;
@@ -13,6 +13,7 @@ interface DungeonBoard2DProps {
   activeHeroClass: HeroClassId | null;
   onClickHex: (q: number, r: number) => void;
   onInspectHex?: (q: number, r: number) => void;
+  onHoverUnit?: (payload: HoverPreviewPayload | null) => void;
 }
 
 const HEX_SIZE = 38; // Pointy-top 육각 반지름 (px)
@@ -39,7 +40,11 @@ function buildHexPoints(left: number, top: number): string {
   return pts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
 }
 
-/** 실물 시나리오 북 아트워크 + SVG 정밀 육각 격자 + 입체 토큰/스탠디 던전 보드 */
+type BoardUnitItem =
+  | { kind: 'hero'; q: number; r: number; hero: HeroActor }
+  | { kind: 'monster'; q: number; r: number; monster: MonsterInstance };
+
+/** 실물 시나리오 북 아트워크 + SVG 정밀 육각 격자 + 2.5D 입체 미니어처·스탠디 던전 보드 */
 export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
   state,
   reachableKeys,
@@ -49,10 +54,35 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
   activeHeroClass,
   onClickHex,
   onInspectHex,
+  onHoverUnit,
 }) => {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [fitScale, setFitScale] = useState(1);
   const [userZoom, setUserZoom] = useState(1);
+
+  const unitHoldTimerRef = useRef<number | null>(null);
+  const unitSuppressClickRef = useRef(false);
+  const unitTouchHoldActiveRef = useRef(false);
+
+  useEffect(() => {
+    const cancelHold = () => {
+      if (unitHoldTimerRef.current !== null) {
+        window.clearTimeout(unitHoldTimerRef.current);
+        unitHoldTimerRef.current = null;
+      }
+      if (unitTouchHoldActiveRef.current) {
+        unitTouchHoldActiveRef.current = false;
+        onHoverUnit?.(null);
+      }
+    };
+    window.addEventListener('pointerup', cancelHold);
+    window.addEventListener('pointercancel', cancelHold);
+    return () => {
+      if (unitHoldTimerRef.current !== null) window.clearTimeout(unitHoldTimerRef.current);
+      window.removeEventListener('pointerup', cancelHold);
+      window.removeEventListener('pointercancel', cancelHold);
+    };
+  }, [onHoverUnit]);
 
   const bounds = useMemo(() => {
     let minX = Infinity;
@@ -66,10 +96,12 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
-    const pad = 28;
-    const width = maxX - minX + HEX_W + pad * 2;
-    const height = maxY - minY + HEX_H + pad * 2;
-    return { minX: minX - pad, minY: minY - pad, width, height };
+    const padSide = 28;
+    const padTop = 52; // 맨 윗줄 3D 미니어처 머리 여유 확보
+    const padBottom = 28;
+    const width = maxX - minX + HEX_W + padSide * 2;
+    const height = maxY - minY + HEX_H + padTop + padBottom;
+    return { minX: minX - padSide, minY: minY - padTop, width, height };
   }, [state.tiles]);
 
   useEffect(() => {
@@ -87,6 +119,27 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
     ro.observe(el);
     return () => ro.disconnect();
   }, [bounds.width, bounds.height]);
+
+  // 2.5D 깊이 정렬: r 오름차순(위->아래), 동일 r은 q 오름차순
+  const sortedUnits = useMemo<BoardUnitItem[]>(() => {
+    const list: BoardUnitItem[] = [];
+    for (const h of state.heroes) {
+      if (!h.exhausted) {
+        list.push({ kind: 'hero', q: h.q, r: h.r, hero: h });
+      }
+    }
+    for (const m of state.monsters) {
+      if (m.hp > 0) {
+        const tile = state.tiles.find((t) => t.q === m.q && t.r === m.r);
+        const roomRevealed = state.revealedRooms.includes(tile?.roomId ?? m.roomId);
+        if (roomRevealed) {
+          list.push({ kind: 'monster', q: m.q, r: m.r, monster: m });
+        }
+      }
+    }
+    list.sort((a, b) => (a.r !== b.r ? a.r - b.r : a.q - b.q));
+    return list;
+  }, [state.heroes, state.monsters, state.revealedRooms, state.tiles]);
 
   const effectiveScale = fitScale * userZoom;
   const isTargeting =
@@ -173,7 +226,7 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
               })}
             </svg>
 
-            {/* Layer 2: 반투명 육각 타일 히트 영역 · 안개 장막 · 실물 토큰 · 영웅 · 몬스터 스탠디 */}
+            {/* Layer 2: 반투명 육각 타일 히트 영역 · 안개 장막 · 바닥 토큰 */}
             {state.tiles.map((tile) => {
               const { x, y } = axialToPixel(tile.q, tile.r);
               const left = x - bounds.minX;
@@ -183,18 +236,12 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
               const isReachable = reachableKeys.has(key);
               const isAttackTarget = attackTargetKeys.has(key);
               const isHealTarget = healTargetHeroMap.has(key);
-              const isDisadvTarget = Boolean(disadvantageTargetKeys?.has(key));
               const isCandidate = isReachable || isAttackTarget || isHealTarget;
 
-              const heroHere = state.heroes.find((h) => !h.exhausted && h.q === tile.q && h.r === tile.r);
-              const monsterHere = state.monsters.find((m) => m.hp > 0 && m.q === tile.q && m.r === tile.r);
-
-              const hasInspectable =
+              const hasFloorInspectable =
                 revealed &&
                 Boolean(
-                  heroHere ||
-                    monsterHere ||
-                    tile.terrain === 'objective' ||
+                  tile.terrain === 'objective' ||
                     tile.terrain === 'trap' ||
                     tile.terrain === 'hazard' ||
                     tile.terrain === 'door' ||
@@ -207,17 +254,11 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                   key={key}
                   type="button"
                   data-hex-key={key}
-                  aria-label={
-                    monsterHere
-                      ? `${monsterHere.nameKo} HP ${monsterHere.hp}`
-                      : heroHere
-                        ? `${heroHere.nameKo} HP ${heroHere.hp}`
-                        : `육각칸 ${key}`
-                  }
+                  aria-label={`육각칸 ${key}`}
                   onClick={() => {
                     if (isCandidate) {
                       onClickHex(tile.q, tile.r);
-                    } else if (!isTargeting && hasInspectable && onInspectHex) {
+                    } else if (!isTargeting && hasFloorInspectable && onInspectHex) {
                       onInspectHex(tile.q, tile.r);
                     }
                   }}
@@ -290,7 +331,7 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                     </div>
                   )}
 
-                  {revealed && tile.hasCoin && !monsterHere && (
+                  {revealed && tile.hasCoin && (
                     <img
                       src={assetUrl('tokens/gloomhaven/treasures/gh-coin-1.png')}
                       alt="금화"
@@ -306,88 +347,250 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                       draggable={false}
                     />
                   )}
-
-                  {/* 영웅 유닛 (실물 매트 크롭 초상화 + 입체 링 + HP바) */}
-                  {heroHere && (
-                    <div
-                      className={`jl-hero-token ${activeHeroClass === heroHere.heroClass ? 'is-active' : ''}`}
-                      style={{ borderColor: HERO_CLASSES[heroHere.heroClass].themeColor }}
-                    >
-                      <img
-                        src={assetUrl(HERO_CLASSES[heroHere.heroClass].matImagePath)}
-                        alt={heroHere.nameKo}
-                        className="jl-hero-portrait"
-                        draggable={false}
-                      />
-                      {heroHere.shield > 0 && (
-                        <span className="jl-hero-shield-badge">🛡{heroHere.shield}</span>
-                      )}
-                      <span className="jl-unit-hp-bar hero">
-                        <span
-                          className="fill"
-                          style={{
-                            width: `${Math.round((heroHere.hp / heroHere.maxHp) * 100)}%`,
-                          }}
-                        />
-                        <i>{heroHere.hp}</i>
-                      </span>
-                      {heroHere.conditions.length > 0 && (
-                        <div className="jl-unit-conds">
-                          {heroHere.conditions.slice(0, 2).map((c) => (
-                            <span
-                              key={c}
-                              style={{ backgroundColor: CONDITION_LABEL_KO[c].color }}
-                              className="jl-cond-dot"
-                              title={CONDITION_LABEL_KO[c].label}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* 몬스터 스탠디 */}
-                  {revealed && monsterHere && (
-                    <div
-                      className={`jl-monster-standee ${monsterHere.elite ? 'is-elite' : 'is-normal'} ${monsterHere.isBoss ? 'is-boss' : ''}`}
-                    >
-                      <img
-                        src={assetUrl(MONSTERS[monsterHere.monsterType].statImagePath)}
-                        alt={monsterHere.nameKo}
-                        className="jl-monster-avatar"
-                        draggable={false}
-                      />
-                      <span className="jl-monster-tag">
-                        {monsterHere.isBoss ? 'BOSS' : monsterHere.elite ? '정예' : '일반'}
-                      </span>
-                      <span className="jl-unit-hp-bar monster">
-                        <span
-                          className="fill"
-                          style={{
-                            width: `${Math.round((monsterHere.hp / monsterHere.maxHp) * 100)}%`,
-                          }}
-                        />
-                        <i>{monsterHere.hp}</i>
-                      </span>
-                      {monsterHere.conditions.length > 0 && (
-                        <div className="jl-unit-conds">
-                          {monsterHere.conditions.slice(0, 2).map((c) => (
-                            <span
-                              key={c}
-                              style={{ backgroundColor: CONDITION_LABEL_KO[c].color }}
-                              className="jl-cond-dot"
-                              title={CONDITION_LABEL_KO[c].label}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {isDisadvTarget && <span className="jl-disadv-badge">불리!</span>}
                 </button>
               );
             })}
+
+            {/* Layer 2.5: 2.5D 깊이 정렬 영웅 미니어처 & 몬스터 입체 스탠디 레이어 */}
+            <div className="jl-units-layer">
+              {sortedUnits.map((unit) => {
+                const { x, y } = axialToPixel(unit.q, unit.r);
+                const left = x - bounds.minX + HEX_W / 2;
+                const top = y - bounds.minY + HEX_H * 0.72;
+                const key = `${unit.q},${unit.r}`;
+                const isAttackTarget = attackTargetKeys.has(key);
+                const isHealTarget = healTargetHeroMap.has(key);
+                const isReachable = reachableKeys.has(key);
+                const isCandidate = isAttackTarget || isHealTarget || isReachable;
+                const isDisadvTarget = Boolean(disadvantageTargetKeys?.has(key));
+
+                if (unit.kind === 'hero') {
+                  const h = unit.hero;
+                  const def = HERO_CLASSES[h.heroClass];
+                  const isActive = activeHeroClass === h.heroClass;
+                  const zIndex = 20 + unit.r * 2 + (isActive || isHealTarget ? 1 : 0);
+                  const previewPayload: HoverPreviewPayload = { kind: 'hero_unit', hero: h };
+
+                  return (
+                    <button
+                      key={`hero-${h.heroClass}`}
+                      type="button"
+                      data-hero-class={h.heroClass}
+                      data-unit-hex={key}
+                      aria-label={`${h.nameKo} HP ${h.hp}`}
+                      className={[
+                        'jl-unit-mini',
+                        'is-hero',
+                        isActive ? 'is-active' : '',
+                        isHealTarget ? 'is-target-heal' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{ left: `${left}px`, top: `${top}px`, zIndex }}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onPointerEnter={(e) => {
+                        if (e.pointerType === 'mouse') onHoverUnit?.(previewPayload);
+                      }}
+                      onPointerLeave={(e) => {
+                        if (e.pointerType === 'mouse') onHoverUnit?.(null);
+                      }}
+                      onPointerDown={(e) => {
+                        if (e.pointerType === 'mouse') return;
+                        unitSuppressClickRef.current = false;
+                        if (unitHoldTimerRef.current !== null) window.clearTimeout(unitHoldTimerRef.current);
+                        unitHoldTimerRef.current = window.setTimeout(() => {
+                          unitTouchHoldActiveRef.current = true;
+                          unitSuppressClickRef.current = true;
+                          onHoverUnit?.(previewPayload);
+                        }, 160);
+                      }}
+                      onPointerUp={(e) => {
+                        if (e.pointerType === 'mouse') return;
+                        if (unitHoldTimerRef.current !== null) {
+                          window.clearTimeout(unitHoldTimerRef.current);
+                          unitHoldTimerRef.current = null;
+                        }
+                        if (unitTouchHoldActiveRef.current) {
+                          unitTouchHoldActiveRef.current = false;
+                          onHoverUnit?.(null);
+                        }
+                      }}
+                      onPointerCancel={() => {
+                        if (unitHoldTimerRef.current !== null) {
+                          window.clearTimeout(unitHoldTimerRef.current);
+                          unitHoldTimerRef.current = null;
+                        }
+                        unitTouchHoldActiveRef.current = false;
+                        onHoverUnit?.(null);
+                      }}
+                      onClick={() => {
+                        if (unitSuppressClickRef.current) {
+                          unitSuppressClickRef.current = false;
+                          return;
+                        }
+                        onHoverUnit?.(null);
+                        if (isCandidate) {
+                          onClickHex(unit.q, unit.r);
+                        } else if (!isTargeting && onInspectHex) {
+                          onInspectHex(unit.q, unit.r);
+                        }
+                      }}
+                    >
+                      <div className="jl-mini-body">
+                        {isActive && <span className="jl-mini-turn-aura" aria-hidden="true" />}
+                        <span
+                          className="jl-mini-plinth is-hero"
+                          style={{ ['--plinth-color' as string]: def.themeColor }}
+                          aria-hidden="true"
+                        />
+                        <img
+                          src={assetUrl(`minis/hero-${h.heroClass}.png`)}
+                          alt={h.nameKo}
+                          className="jl-mini-figure is-hero"
+                          draggable={false}
+                        />
+                        <div className="jl-mini-hud">
+                          {h.shield > 0 && <span className="jl-mini-badge shield">🛡{h.shield}</span>}
+                          {h.conditions.length > 0 && (
+                            <div className="jl-unit-conds">
+                              {h.conditions.slice(0, 2).map((c) => (
+                                <span
+                                  key={c}
+                                  style={{ backgroundColor: CONDITION_LABEL_KO[c].color }}
+                                  className="jl-cond-dot"
+                                  title={CONDITION_LABEL_KO[c].label}
+                                />
+                              ))}
+                            </div>
+                          )}
+                          <span className="jl-unit-hp-bar hero">
+                            <span
+                              className="fill"
+                              style={{ width: `${Math.round((h.hp / h.maxHp) * 100)}%` }}
+                            />
+                            <i>{h.hp}</i>
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                }
+
+                const m = unit.monster;
+                const zIndex = 20 + unit.r * 2 + (isAttackTarget ? 1 : 0);
+                const roundCard = state.monsterRoundCards[m.monsterType];
+                const previewPayload: HoverPreviewPayload = {
+                  kind: 'monster_unit',
+                  monster: m,
+                  roundCard,
+                };
+
+                return (
+                  <button
+                    key={m.uid}
+                    type="button"
+                    data-monster-uid={m.uid}
+                    data-unit-hex={key}
+                    aria-label={`${m.nameKo} HP ${m.hp}`}
+                    className={[
+                      'jl-unit-mini',
+                      'is-monster',
+                      m.isBoss ? 'is-boss' : m.elite ? 'is-elite' : 'is-normal',
+                      isAttackTarget ? 'is-target-atk' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={{ left: `${left}px`, top: `${top}px`, zIndex }}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse') onHoverUnit?.(previewPayload);
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType === 'mouse') onHoverUnit?.(null);
+                    }}
+                    onPointerDown={(e) => {
+                      if (e.pointerType === 'mouse') return;
+                      unitSuppressClickRef.current = false;
+                      if (unitHoldTimerRef.current !== null) window.clearTimeout(unitHoldTimerRef.current);
+                      unitHoldTimerRef.current = window.setTimeout(() => {
+                        unitTouchHoldActiveRef.current = true;
+                        unitSuppressClickRef.current = true;
+                        onHoverUnit?.(previewPayload);
+                      }, 160);
+                    }}
+                    onPointerUp={(e) => {
+                      if (e.pointerType === 'mouse') return;
+                      if (unitHoldTimerRef.current !== null) {
+                        window.clearTimeout(unitHoldTimerRef.current);
+                        unitHoldTimerRef.current = null;
+                      }
+                      if (unitTouchHoldActiveRef.current) {
+                        unitTouchHoldActiveRef.current = false;
+                        onHoverUnit?.(null);
+                      }
+                    }}
+                    onPointerCancel={() => {
+                      if (unitHoldTimerRef.current !== null) {
+                        window.clearTimeout(unitHoldTimerRef.current);
+                        unitHoldTimerRef.current = null;
+                      }
+                      unitTouchHoldActiveRef.current = false;
+                      onHoverUnit?.(null);
+                    }}
+                    onClick={() => {
+                      if (unitSuppressClickRef.current) {
+                        unitSuppressClickRef.current = false;
+                        return;
+                      }
+                      onHoverUnit?.(null);
+                      if (isCandidate) {
+                        onClickHex(unit.q, unit.r);
+                      } else if (!isTargeting && onInspectHex) {
+                        onInspectHex(unit.q, unit.r);
+                      }
+                    }}
+                  >
+                    <div className="jl-mini-body">
+                      <span
+                        className={`jl-mini-plinth ${m.isBoss ? 'is-boss' : m.elite ? 'is-elite' : 'is-normal'}`}
+                        aria-hidden="true"
+                      />
+                      <img
+                        src={assetUrl(`minis/monster-${m.monsterType}.png`)}
+                        alt={m.nameKo}
+                        className={`jl-mini-figure ${m.isBoss ? 'is-boss' : 'is-monster'}`}
+                        draggable={false}
+                      />
+                      {isDisadvTarget && <span className="jl-disadv-badge">불리!</span>}
+                      <div className="jl-mini-hud">
+                        <span className={`jl-mini-tier-tag ${m.isBoss ? 'boss' : m.elite ? 'elite' : ''}`}>
+                          {m.isBoss ? 'BOSS' : m.elite ? '정예' : '일반'}
+                        </span>
+                        {m.conditions.length > 0 && (
+                          <div className="jl-unit-conds">
+                            {m.conditions.slice(0, 2).map((c) => (
+                              <span
+                                key={c}
+                                style={{ backgroundColor: CONDITION_LABEL_KO[c].color }}
+                                className="jl-cond-dot"
+                                title={CONDITION_LABEL_KO[c].label}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <span className="jl-unit-hp-bar monster">
+                          <span
+                            className="fill"
+                            style={{ width: `${Math.round((m.hp / m.maxHp) * 100)}%` }}
+                          />
+                          <i>{m.hp}</i>
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
 
             {/* Layer 3: 플로팅 전투 팝업 */}
             {state.popups.slice(-5).map((pop) => {
@@ -398,7 +601,7 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                   className={`jl-combat-popup tone-${pop.tone}`}
                   style={{
                     left: `${x - bounds.minX + HEX_W / 2}px`,
-                    top: `${Math.max(36, y - bounds.minY + 12)}px`,
+                    top: `${Math.max(26, y - bounds.minY - 6)}px`,
                   }}
                 >
                   <strong>{pop.text}</strong>

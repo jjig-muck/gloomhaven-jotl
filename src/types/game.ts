@@ -299,6 +299,22 @@ export interface TurnEntry {
   done: boolean;
 }
 
+/** 몬스터 개별 공격 FX 추적 이벤트 */
+export interface MonsterAttackEvent {
+  id: number;
+  monsterUid: string;
+  monsterType: MonsterTypeId;
+  fromQ: number;
+  fromR: number;
+  toQ: number;
+  toR: number;
+  heroClass: HeroClassId;
+  ranged: boolean;
+  damage: number;
+  isCrit: boolean;
+  isMiss: boolean;
+}
+
 /** 플로팅 팝업 이벤트 (데미지/힐/보정카드) */
 export interface CombatPopup {
   id: string;
@@ -390,6 +406,7 @@ export interface BattleState {
     card: MonsterAbilityCardDef;
     events: string[];
   } | null;
+  lastMonsterAttacks?: MonsterAttackEvent[];
   lastRoomReveal?: {
     roomId: number;
     newMonsterTypes: MonsterTypeId[];

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { getCardById } from '../data/heroes';
 import { getItemById } from '../data/itemsAndGoals';
 import type { AbilityCardDef, BattleState, HeroActor, HeroClassId } from '../types/game';
@@ -21,17 +21,42 @@ interface BottomHandDockProps {
   editingHeroClass: HeroClassId;
   showKoreanOverlay: boolean;
   onInspectCard: (entry: JotlHandCardEntry) => void;
+  onPreviewCard?: (entry: JotlHandCardEntry | null) => void;
   onUseItem: (heroClass: HeroClassId, itemId: string) => void;
 }
 
-/** 마딱 APK 벤치마크 하단 엄지 손패 독 (.can 황금 상승 + 장비 퀵 바) */
+/** 마딱 APK 벤치마크 하단 엄지 손패 독 (.can 황금 상승 + 장비 퀵 바 + 호버/홀드 카드 프리뷰) */
 export const BottomHandDock: React.FC<BottomHandDockProps> = ({
   state,
   editingHeroClass,
   showKoreanOverlay,
   onInspectCard,
+  onPreviewCard,
   onUseItem,
 }) => {
+  const holdTimerRef = useRef<number | null>(null);
+  const suppressClickRef = useRef(false);
+  const isTouchHoldActiveRef = useRef(false);
+
+  useEffect(() => {
+    const endTouchHold = () => {
+      if (holdTimerRef.current !== null) {
+        window.clearTimeout(holdTimerRef.current);
+        holdTimerRef.current = null;
+      }
+      if (isTouchHoldActiveRef.current) {
+        isTouchHoldActiveRef.current = false;
+        onPreviewCard?.(null);
+      }
+    };
+    window.addEventListener('pointerup', endTouchHold);
+    window.addEventListener('pointercancel', endTouchHold);
+    return () => {
+      if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+      window.removeEventListener('pointerup', endTouchHold);
+      window.removeEventListener('pointercancel', endTouchHold);
+    };
+  }, [onPreviewCard]);
   const currentTurnEntry =
     state.phase === 'turn_execution' ? state.turnQueue[state.currentTurnIndex] : undefined;
   const activeHero: HeroActor | undefined =
@@ -158,7 +183,64 @@ export const BottomHandDock: React.FC<BottomHandDockProps> = ({
               key={entry.key}
               type="button"
               data-hand-card-id={entry.card.id}
-              onClick={() => onInspectCard(entry)}
+              onContextMenu={(e) => e.preventDefault()}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') {
+                  onPreviewCard?.(entry);
+                }
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === 'mouse') {
+                  onPreviewCard?.(null);
+                }
+              }}
+              onPointerDown={(e) => {
+                if (e.pointerType === 'mouse') return;
+                suppressClickRef.current = false;
+                if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+                holdTimerRef.current = window.setTimeout(() => {
+                  isTouchHoldActiveRef.current = true;
+                  suppressClickRef.current = true;
+                  onPreviewCard?.(entry);
+                }, 160);
+              }}
+              onPointerMove={(e) => {
+                if (e.pointerType === 'mouse' || !isTouchHoldActiveRef.current) return;
+                const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+                const cardBtn = el?.closest<HTMLElement>('[data-hand-card-id]');
+                const hoverCid = cardBtn?.dataset.handCardId;
+                if (hoverCid) {
+                  const found = entries.find((x) => x.card.id === hoverCid);
+                  if (found) onPreviewCard?.(found);
+                }
+              }}
+              onPointerUp={(e) => {
+                if (e.pointerType === 'mouse') return;
+                if (holdTimerRef.current !== null) {
+                  window.clearTimeout(holdTimerRef.current);
+                  holdTimerRef.current = null;
+                }
+                if (isTouchHoldActiveRef.current) {
+                  isTouchHoldActiveRef.current = false;
+                  onPreviewCard?.(null);
+                }
+              }}
+              onPointerCancel={() => {
+                if (holdTimerRef.current !== null) {
+                  window.clearTimeout(holdTimerRef.current);
+                  holdTimerRef.current = null;
+                }
+                isTouchHoldActiveRef.current = false;
+                onPreviewCard?.(null);
+              }}
+              onClick={() => {
+                if (suppressClickRef.current) {
+                  suppressClickRef.current = false;
+                  return;
+                }
+                onPreviewCard?.(null);
+                onInspectCard(entry);
+              }}
               className={[
                 'jl-hcard',
                 entry.canAct ? 'can' : '',

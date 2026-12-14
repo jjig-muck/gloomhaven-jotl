@@ -2053,7 +2053,16 @@ button {
   overflow: hidden;
   border: 1.5px solid rgba(148, 163, 184, 0.45);
   background: #141926;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-x;
   transition: transform 0.16s cubic-bezier(0.22, 0.85, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.jl-hcard:hover {
+  transform: translateY(-10px) scale(1.04);
+  z-index: 4;
 }
 
 .jl-hcard img {
@@ -2587,4 +2596,510 @@ button {
     width: 48px;
     height: 68px;
   }
+  .jl-hover-preview {
+    top: 38px;
+    max-width: min(460px, 95vw);
+    padding: 6px 8px;
+  }
+  .jl-hpv-card-img,
+  .jl-hpv-stat-img,
+  .jl-hpv-mcard-img {
+    max-height: 175px;
+  }
+}
+
+/* =====================================================
+ *  2.5D 깊이 정렬 영웅 미니어처 & 몬스터 입체 스탠디 레이어
+ * ===================================================== */
+.jl-units-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.jl-unit-mini {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  width: 64px;
+  height: 84px;
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.jl-unit-mini.is-boss {
+  width: 78px;
+  height: 98px;
+}
+
+.jl-mini-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  will-change: transform, filter;
+}
+
+.jl-mini-plinth {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 46px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 35%, #475569 0%, #1e293b 65%, #090d16 100%);
+  border: 2px solid #cbd5e1;
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.94), inset 0 2px 3px rgba(255, 255, 255, 0.28);
+  z-index: 1;
+}
+
+.jl-mini-plinth.is-hero {
+  border-color: var(--plinth-color, #f59e0b);
+  background: radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.25) 0%, #1e293b 62%, #090d16 100%);
+  box-shadow: 0 0 10px var(--plinth-color, #f59e0b), 0 5px 10px rgba(0, 0, 0, 0.94);
+}
+
+.jl-mini-plinth.is-elite {
+  border-color: #fbbf24;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.85), 0 5px 10px rgba(0, 0, 0, 0.94);
+}
+
+.jl-mini-plinth.is-boss {
+  width: 58px;
+  height: 20px;
+  border-color: #ef4444;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.95), 0 6px 12px rgba(0, 0, 0, 0.96);
+}
+
+.jl-mini-turn-aura {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 56px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px dashed #fde047;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.85);
+  z-index: 0;
+  animation: jlTurnAura 3.2s linear infinite;
+}
+
+.jl-mini-figure {
+  position: relative;
+  z-index: 2;
+  width: 62px;
+  height: 74px;
+  object-fit: contain;
+  object-position: bottom center;
+  margin-bottom: 10px;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.9));
+  animation: jlMiniIdle 2.9s ease-in-out infinite;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.jl-mini-figure.is-boss {
+  width: 76px;
+  height: 90px;
+}
+
+.jl-unit-mini:hover .jl-mini-figure {
+  filter: drop-shadow(0 0 10px rgba(253, 224, 71, 0.8)) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.9));
+  transform: scale(1.06) translateY(-2px);
+}
+
+.jl-unit-mini.is-target-atk .jl-mini-figure {
+  filter: drop-shadow(0 0 12px rgba(248, 113, 113, 0.95)) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.9));
+}
+
+.jl-unit-mini.is-target-heal .jl-mini-figure {
+  filter: drop-shadow(0 0 12px rgba(45, 212, 191, 0.95)) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.9));
+}
+
+.jl-mini-hud {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 48px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.jl-mini-hud .jl-unit-hp-bar {
+  position: relative;
+  width: 46px;
+  height: 11px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.85);
+}
+
+.jl-mini-badge.shield,
+.jl-mini-tier-tag {
+  position: absolute;
+  bottom: 68px;
+  left: -6px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 8px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  white-space: nowrap;
+}
+
+.jl-mini-badge.shield {
+  background: rgba(14, 116, 144, 0.94);
+}
+
+.jl-mini-tier-tag.elite {
+  background: rgba(180, 83, 9, 0.94);
+  color: #fef08a;
+  border-color: #fbbf24;
+}
+
+.jl-mini-tier-tag.boss {
+  bottom: 80px;
+  background: rgba(153, 27, 27, 0.95);
+  color: #fecaca;
+  border-color: #f87171;
+}
+
+.jl-mini-hud .jl-unit-conds {
+  position: absolute;
+  bottom: 68px;
+  right: -6px;
+}
+
+/* =====================================================
+ *  손/커서 호버·홀드 카드 및 유닛 정보 프리뷰
+ * ===================================================== */
+.jl-hover-preview {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1050;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(520px, 94vw);
+  background: rgba(10, 15, 26, 0.94);
+  border: 1.5px solid rgba(250, 204, 21, 0.68);
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  animation: jlFadeIn 0.1s ease-out;
+}
+
+.jl-hpv-card-box,
+.jl-hpv-monster-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.jl-hpv-img-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.jl-hpv-card-img {
+  width: clamp(128px, 28vw, 196px);
+  max-height: 270px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  display: block;
+}
+
+.jl-hpv-init-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(180, 83, 9, 0.95);
+  border: 1px solid #fde68a;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.jl-hpv-meta {
+  flex: 1 1 auto;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jl-hpv-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.jl-hpv-hero-tag,
+.jl-hpv-tier {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.5);
+}
+
+.jl-hpv-tier.elite {
+  background: rgba(180, 83, 9, 0.9);
+  border-color: #fbbf24;
+  color: #fef08a;
+}
+
+.jl-hpv-tier.boss {
+  background: rgba(153, 27, 27, 0.9);
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+.jl-hpv-state-tag,
+.jl-hpv-hp-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #fde047;
+}
+
+.jl-hpv-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.jl-hpv-sub-en {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.jl-hpv-half {
+  background: rgba(20, 28, 46, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.jl-hpv-half-lbl {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  line-height: 1.35;
+}
+
+.jl-hpv-badges {
+  display: flex;
+  gap: 5px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.jl-hpv-el {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(14, 116, 144, 0.45);
+  color: #bae6fd;
+}
+
+.jl-hpv-el.consume {
+  background: rgba(180, 83, 9, 0.45);
+  color: #fde68a;
+}
+
+.jl-hpv-loss {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(185, 28, 28, 0.65);
+  color: #fecaca;
+}
+
+.jl-hpv-hint {
+  font-size: 10.5px;
+  color: #fde68a;
+  margin-top: 2px;
+}
+
+.jl-hpv-unit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 240px;
+  border-left: 3px solid #f59e0b;
+  padding-left: 10px;
+}
+
+.jl-hpv-unit-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.jl-hpv-unit-thumb {
+  width: 56px;
+  height: 66px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.85));
+}
+
+.jl-hpv-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  margin-top: 4px;
+}
+
+.jl-hpv-conds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.jl-hpv-cond-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: #fff;
+}
+
+.jl-hpv-unit-sec {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.jl-hpv-picked {
+  color: #fde047;
+  font-weight: 700;
+}
+
+.jl-hpv-items {
+  color: #93c5fd;
+}
+
+.jl-hpv-monster-cards {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.jl-hpv-stat-img,
+.jl-hpv-mcard-img {
+  width: clamp(92px, 22vw, 134px);
+  max-height: 210px;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+}
+
+.jl-hpv-round-act {
+  background: rgba(127, 29, 29, 0.35);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 11.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* =====================================================
+ *  영웅 4종 및 몬스터 고유 공격 모션 FX 추가 스타일
+ * ===================================================== */
+.jl-fx-svg {
+  position: fixed;
+  pointer-events: none;
+  will-change: transform, opacity;
+  overflow: visible;
+}
+
+.jl-fx-particle {
+  position: fixed;
+  pointer-events: none;
+  border-radius: 999px;
+  will-change: transform, opacity;
+}
+
+.jl-fx-particle.shape-shard {
+  border-radius: 2px;
+}
+
+.jl-fx-chain {
+  position: fixed;
+  height: 4px;
+  transform-origin: left center;
+  background: repeating-linear-gradient(90deg, #fdba74 0 8px, transparent 8px 14px);
+  box-shadow: 0 0 10px #f97316;
+  pointer-events: none;
+}
+
+.jl-fx-void-orb {
+  position: fixed;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: radial-gradient(circle, #f3e8ff 0%, #a855f7 55%, #581c87 100%);
+  box-shadow: 0 0 22px #c084fc, 0 0 8px #fff;
+  pointer-events: none;
+}
+
+.jl-fx-heal-plus {
+  position: fixed;
+  font-size: 18px;
+  font-weight: 900;
+  text-shadow: 0 0 8px rgba(74, 222, 128, 0.9);
+  pointer-events: none;
+}
+
+@keyframes jlMiniIdle {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-2px) scaleY(1.018); }
+}
+
+@keyframes jlTurnAura {
+  0% { transform: translateX(-50%) rotate(0deg) scale(1); opacity: 0.78; }
+  50% { transform: translateX(-50%) rotate(180deg) scale(1.07); opacity: 1; }
+  100% { transform: translateX(-50%) rotate(360deg) scale(1); opacity: 0.78; }
 }

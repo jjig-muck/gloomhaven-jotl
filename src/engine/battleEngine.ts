@@ -1582,6 +1582,7 @@ function executeMonsterGroupTurn(
   allowDamagePrompt: boolean,
 ): BattleState {
   const next = cloneBattleState(state);
+  next.lastMonsterAttacks = [];
   const mCard = next.monsterRoundCards[mType];
   if (!mCard) return next;
   const scenario = getScenarioById(next.scenarioId);
@@ -1711,6 +1712,22 @@ function executeMonsterGroupTurn(
         );
 
         applyDamageToHero(next, tHero, dmg, m.nameKo, allowDamagePrompt, 'monster_queue');
+
+        next.lastMonsterAttacks = next.lastMonsterAttacks ?? [];
+        next.lastMonsterAttacks.push({
+          id: next.lastMonsterAttacks.length + 1,
+          monsterUid: m.uid,
+          monsterType: m.monsterType,
+          fromQ: m.q,
+          fromR: m.r,
+          toQ: tHero.q,
+          toR: tHero.r,
+          heroClass: tHero.heroClass,
+          ranged: effRange >= 2,
+          damage: dmg,
+          isCrit: effectiveMult === 2,
+          isMiss: effectiveMult === 0,
+        });
 
         if (mCard.special === 'boss_leech_all' && dmg > 0) {
           m.hp = Math.min(m.maxHp, m.hp + Math.ceil(dmg / 2));

@@ -7,6 +7,10 @@ import {
   type JotlRevealPayload,
 } from './components/CardRevealOverlay';
 import { DungeonBoard2D } from './components/DungeonBoard2D';
+import {
+  HoverPreviewOverlay,
+  type HoverPreviewPayload,
+} from './components/HoverPreviewOverlay';
 import { ScenarioResultModal } from './components/ScenarioResultModal';
 import { ShopModal } from './components/ShopModal';
 import { TutorialOverlay } from './components/TutorialOverlay';
@@ -51,9 +55,10 @@ import {
   flyCardGhost,
   isFxEnabled,
   setFxEnabled,
-  spawnHexImpactFx,
+  spawnHealSparkleFx,
+  spawnHeroAttackMotionFx,
   spawnHexWaveFx,
-  spawnProjectileFx,
+  spawnMonsterAttackMotionFx,
 } from './utils/battleFx';
 import {
   clearActiveBattle,
@@ -98,8 +103,15 @@ export function App() {
   const [showTutorial, setShowTutorial] = useState(false);
   const [showShop, setShowShop] = useState(false);
   const [activeSheet, setActiveSheet] = useState<JotlActiveSheet>(null);
+  const [hoverPreview, setHoverPreview] = useState<HoverPreviewPayload | null>(null);
   const [reveal, setReveal] = useState<JotlRevealPayload | null>(null);
   const revealIdRef = useRef(0);
+
+  useEffect(() => {
+    if (activeSheet || reveal || battle?.pendingPrompt) {
+      setHoverPreview(null);
+    }
+  }, [activeSheet, reveal, battle?.pendingPrompt]);
 
   const [fxOn, setFxOn] = useState<boolean>(() => isFxEnabled());
   const [autoReveal, setAutoReveal] = useState<boolean>(() => {
@@ -569,21 +581,36 @@ export function App() {
           itemRangeOverride: effRange,
         });
 
-        // 발사체 + 타격 충격파 FX
+        // 영웅 4종 고유 공격 모션 & FX
         if (typeof document !== 'undefined' && heroBefore) {
           const fromEl = document.querySelector<HTMLElement>(`[data-hex-key="${heroBefore.q},${heroBefore.r}"]`);
           const toEl = document.querySelector<HTMLElement>(`[data-hex-key="${q},${r}"]`);
-          if (effRange >= 2 && fromEl !== toEl) {
-            spawnProjectileFx(fromEl, toEl, '#fb923c');
-          }
+          const attackerEl = document.querySelector<HTMLElement>(`[data-hero-class="${pa.heroClass}"]`);
+          const targetEl = matched.id.startsWith('obj-')
+            ? toEl
+            : document.querySelector<HTMLElement>(`[data-monster-uid="${matched.id}"]`);
           const isCrit = next.lastModDraw?.card.multiplier === 2;
           const isMiss = next.lastModDraw?.card.multiplier === 0;
-          spawnHexImpactFx(
-            toEl,
-            isCrit ? '치명타 ×2!' : isMiss ? '무효 ×0' : `${next.lastModDraw?.card.label ?? '명중'}`,
-            isCrit ? '#facc15' : isMiss ? '#94a3b8' : '#f87171',
+          const hpBefore = matched.id.startsWith('obj-')
+            ? (curBattle.tiles.find((t) => `obj-${t.q}-${t.r}` === matched.id)?.objectiveHp ?? 0)
+            : (curBattle.monsters.find((m) => m.uid === matched.id)?.hp ?? 0);
+          const mAfter = next.monsters.find((m) => m.uid === matched.id);
+          const objAfter = next.tiles.find((t) => `obj-${t.q}-${t.r}` === matched.id);
+          const dealt = mAfter
+            ? Math.max(0, hpBefore - mAfter.hp)
+            : objAfter
+              ? Math.max(0, hpBefore - (objAfter.objectiveHp ?? 0))
+              : 0;
+          spawnHeroAttackMotionFx(pa.heroClass, fromEl, toEl, {
+            attackerEl,
+            targetEl,
+            ranged: effRange >= 2,
+            pull: Boolean(pa.action.pull),
             isCrit,
-          );
+            isMiss,
+            modLabel: next.lastModDraw?.card.label ?? '명중',
+            damageText: dealt > 0 ? `-${dealt}` : undefined,
+          });
         }
 
         const nextAttacked = [...(pa.attackedTargetIds ?? []), matched.id];
@@ -621,7 +648,7 @@ export function App() {
         );
         if (typeof document !== 'undefined') {
           const toEl = document.querySelector<HTMLElement>(`[data-hex-key="${q},${r}"]`);
-          spawnHexImpactFx(toEl, `치유 +${pa.action.heal ?? 2}`, '#4ade80');
+          spawnHealSparkleFx(toEl, pa.action.heal ?? 2);
         }
         next.pendingAction = null;
         pushBattle(next);
@@ -769,7 +796,26 @@ export function App() {
           pushBattle(finishHeroTurn(cur, turn.id as HeroClassId, false), { skipModReveal: true });
         }
       } else {
-        pushBattle(executeNextMonsterTurn(cur, true));
+        const next = executeNextMonsterTurn(cur, true);
+        pushBattle(next);
+        if (typeof document !== 'undefined' && next.lastMonsterAttacks?.length) {
+          next.lastMonsterAttacks.forEach((atk, idx) => {
+            window.setTimeout(() => {
+              const fromEl = document.querySelector<HTMLElement>(`[data-hex-key="${atk.fromQ},${atk.fromR}"]`);
+              const toEl = document.querySelector<HTMLElement>(`[data-hex-key="${atk.toQ},${atk.toR}"]`);
+              const attackerEl = document.querySelector<HTMLElement>(`[data-monster-uid="${atk.monsterUid}"]`);
+              const targetEl = document.querySelector<HTMLElement>(`[data-hero-class="${atk.heroClass}"]`);
+              spawnMonsterAttackMotionFx(atk.monsterType, fromEl, toEl, {
+                attackerEl,
+                targetEl,
+                ranged: atk.ranged,
+                isCrit: atk.isCrit,
+                isMiss: atk.isMiss,
+                damageText: atk.damage > 0 ? `-${atk.damage}` : '방어!',
+              });
+            }, idx * 140);
+          });
+        }
       }
     }
   };
@@ -956,6 +1002,7 @@ export function App() {
           activeHeroClass={activeHeroClass}
           onClickHex={handleClickHex}
           onInspectHex={(q, r) => setActiveSheet({ kind: 'hex', q, r })}
+          onHoverUnit={setHoverPreview}
         />
       </main>
 
@@ -1026,8 +1073,19 @@ export function App() {
         editingHeroClass={editingHero}
         showKoreanOverlay={showKoOverlay}
         onInspectCard={(entry) => setActiveSheet({ kind: 'card', entry })}
+        onPreviewCard={(entry) => {
+          if (!entry) {
+            setHoverPreview(null);
+            return;
+          }
+          const h = battle.heroes.find((x) => x.heroClass === entry.heroClass) ?? focusedHero;
+          setHoverPreview({ kind: 'ability_card', entry, hero: h });
+        }}
         onUseItem={handleUseItem}
       />
+
+      {/* 손/커서 호버·홀드 카드 및 유닛 정보 프리뷰 */}
+      <HoverPreviewOverlay preview={hoverPreview} />
 
       {/* 바텀 시트 (블로킹 선택 인터랙션 + 카드/용병/칸/로그/메뉴 시트) */}
       <BottomSheet
