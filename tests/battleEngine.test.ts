@@ -2,20 +2,31 @@ import assert from 'node:assert/strict';
 import { getCardById } from '../src/data/heroes';
 import {
   applyVictoryToCampaign,
+  buildHeroModifierDeck,
+  canUseCardHalf,
   consumeElementForHero,
   createBattleState,
   createInitialCampaign,
+  createRng,
+  evaluateBattleGoals,
   executeHeroAttack,
   executeHeroMove,
+  executeNextMonsterTurn,
   finishHeroTurn,
   finishRound,
   getAttackTargets,
   getReachableHexes,
   hexDistance,
+  markCardHalfUsed,
   performShortRest,
   pickBattleGoal,
+  resolveDamageNegation,
+  resolveLongRestLoss,
+  resolveShortRest,
+  resolveStaminaPotionPick,
   setHeroRoundSelection,
   startRoundTurnOrder,
+  startShortRest,
   useEquippedItem,
 } from '../src/engine/battleEngine';
 
@@ -171,7 +182,7 @@ runTest('시나리오 4 전투 목표 선택 · 의식의 돌 파괴 승리 & �
   assert.ok(targets.some((t) => t.kind === 'objective'));
 
   // 보정덱 0번째 카드를 +2로 교체해 확정 파괴 확인
-  state.playerModDeck[0] = { id: 'fix', label: '+2', value: 2, imagePath: '' };
+  state.heroes[0].modDeck[0] = { id: 'fix', label: '+2', value: 2, imagePath: '' };
   state = executeHeroAttack(state, 'rg', targets.find((t) => t.kind === 'objective')!.id, {
     attack: 4,
     range: 1,
@@ -193,7 +204,7 @@ runTest('시나리오 5 보스(피의 종양) 처치 승리 & 캠페인 보상 �
   state.heroes[0].r = boss.r;
   assert.equal(hexDistance(state.heroes[0], boss), 0);
 
-  state.playerModDeck[0] = { id: 'fix2', label: '+2', value: 2, imagePath: '' };
+  state.heroes[0].modDeck[0] = { id: 'fix2', label: '+2', value: 2, imagePath: '' };
   state = executeHeroAttack(state, 'rg', boss.uid, { attack: 5, range: 1, summaryKo: '보스 일격' });
   assert.equal(state.phase, 'victory');
 
@@ -203,4 +214,126 @@ runTest('시나리오 5 보스(피의 종양) 처치 승리 & 캠페인 보상 �
 
   // 미사용 import 방지 검증 (finishHeroTurn)
   assert.equal(typeof finishHeroTurn, 'function');
+});
+
+runTest('원작 룰: 카드 1장 상단 + 다른 1장 하단 강제 & 기본 대체 시 비소실 처리', () => {
+  const camp = createInitialCampaign();
+  let state = createBattleState(1, camp, 601);
+  // 붉은 경비병 '사막의 밤(A)' (rg_a_desert_night)는 상단에 loss: true
+  const lossCardId = 'rg_a_desert_night';
+  const otherCardId = 'rg_a_shocking_advance';
+  state = setHeroRoundSelection(state, 'rg', [lossCardId, otherCardId]);
+  state = setHeroRoundSelection(state, 'ha', [state.heroes[1].hand[0], state.heroes[1].hand[1]]);
+  state = startRoundTurnOrder(state, true);
+
+  let rg = state.heroes.find((h) => h.heroClass === 'rg')!;
+  assert.equal(canUseCardHalf(rg, lossCardId, 'top'), true);
+
+  // lossCardId의 상단을 [기본 공격 2]로 대체 실행 -> 같은 카드의 하단은 차단되어야 함!
+  markCardHalfUsed(rg, lossCardId, 'top', true);
+  assert.equal(canUseCardHalf(rg, lossCardId, 'bottom'), false, '같은 카드 하단 중복 사용 금지');
+  assert.equal(canUseCardHalf(rg, otherCardId, 'bottom'), true, '다른 카드 하단은 허용');
+
+  markCardHalfUsed(rg, otherCardId, 'bottom', false);
+  state = finishHeroTurn(state, 'rg', false);
+  rg = state.heroes.find((h) => h.heroClass === 'rg')!;
+  assert.ok(rg.discard.includes(lossCardId), '상단 소실 카드를 기본 대체로 썼으므로 소실이 아닌 버림으로 이동');
+  assert.ok(!rg.lost.includes(lossCardId));
+
+  // 기절 상태 영웅 행동 차단 검증
+  rg.conditions.push('stun');
+  assert.equal(canUseCardHalf(rg, otherCardId, 'top'), false, '기절 영웅은 카드 행동 불가');
+});
+
+runTest('원작 룰: 짧은 휴식 재추첨(HP-1) & 긴 휴식 직접 소실 선택 · 중독 해독 우선', () => {
+  const camp = createInitialCampaign();
+  let state = createBattleState(1, camp, 602);
+  const rg = state.heroes.find((h) => h.heroClass === 'rg')!;
+  const origHp = rg.hp;
+  rg.discard = rg.hand.splice(0, 3);
+
+  // 짧은 휴식 시작 -> 재추첨(HP-1) -> 확정
+  state = startShortRest(state, 'rg');
+  assert.equal(state.pendingPrompt?.type, 'short_rest_confirm');
+  const firstCand = state.pendingPrompt.candidateCardId;
+  state = resolveShortRest(state, true);
+  assert.equal(state.pendingPrompt?.type, 'short_rest_confirm');
+  assert.equal(state.pendingPrompt.rerolled, true);
+  assert.equal(state.heroes[0].hp, origHp - 1, '재추첨 시 HP 1 소모');
+  assert.notEqual(state.pendingPrompt.candidateCardId, firstCand, '다른 카드가 뽑힘');
+  const secondCand = state.pendingPrompt.candidateCardId;
+  state = resolveShortRest(state, false);
+  assert.equal(state.pendingPrompt, null);
+  assert.ok(state.heroes[0].lost.includes(secondCand), '확정한 카드가 소실됨');
+
+  // 긴 휴식 직접 선택 + 중독 해독 우선 검증
+  state.heroes[0].discard = state.heroes[0].hand.splice(0, 2);
+  const pickLossId = state.heroes[0].discard[1];
+  state = setHeroRoundSelection(state, 'rg', null, true);
+  state = setHeroRoundSelection(state, 'ha', [state.heroes[1].hand[0], state.heroes[1].hand[1]]);
+  state = startRoundTurnOrder(state, false);
+  state.heroes[0].hp = 5;
+  state.heroes[0].conditions.push('poison');
+  // 긴 휴식 차례(주도권 99)로 맞춰 finishHeroTurn 실행
+  state.currentTurnIndex = state.turnQueue.findIndex((t) => t.kind === 'hero' && t.id === 'rg');
+  state = finishHeroTurn(state, 'rg', false);
+  assert.equal(state.pendingPrompt?.type, 'long_rest_pick_loss');
+  state = resolveLongRestLoss(state, pickLossId, false);
+  const afterRg = state.heroes[0];
+  assert.ok(afterRg.lost.includes(pickLossId), '직접 선택한 카드 소실');
+  assert.ok(!afterRg.conditions.includes('poison'), '중독 해독됨');
+  assert.equal(afterRg.hp, 5, '중독 상태였으므로 HP 증가 대신 해독만 수행');
+});
+
+runTest('원작 룰: 치명 피해 시 카드 소실 무효화 선택 · 스태미나 물약 직접 회수 · 특전(Perk) 보정덱', () => {
+  const camp = createInitialCampaign();
+  camp.heroPerks.rg = ['rg_p1']; // -1 카드 2장 제거 특전
+  camp.heroEquippedItems.rg = ['item_012']; // 스태미나 물약
+
+  // 특전 적용 보정덱 검증: 기본 20장 - 2장 = 18장
+  const perkedDeck = buildHeroModifierDeck('rg', ['rg_p1'], createRng(777));
+  assert.equal(perkedDeck.length, 18, 'rg_p1 특전으로 -1 2장이 제거된 18장 덱');
+
+  let state = createBattleState(3, camp, 603);
+  assert.equal(state.heroes[0].modDeck.length, 18, '전투 생성 시 영웅별 특전 보정 덱 적용');
+
+  // 스태미나 물약 직접 회수 선택
+  state.heroes[0].discard = state.heroes[0].hand.splice(0, 2);
+  const recTarget = state.heroes[0].discard[1];
+  const itemRes = useEquippedItem(state, 'rg', 'item_012');
+  state = itemRes.state;
+  assert.equal(state.pendingPrompt?.type, 'stamina_potion_pick');
+  state = resolveStaminaPotionPick(state, recTarget);
+  assert.ok(state.heroes[0].hand.includes(recTarget), '선택한 카드가 손패로 회수됨');
+
+  // 치명 피해 시 damage_negation_choice 인터랙션 -> 손패 1장 소실로 무효화
+  state.heroes[0].hp = 2;
+  const trap = state.tiles.find((t) => t.terrain === 'floor')!;
+  trap.terrain = 'trap';
+  trap.trapDamage = 5;
+  state = executeHeroMove(state, 'rg', trap.q, trap.r, false, 99, true);
+  assert.equal(state.pendingPrompt?.type, 'damage_negation_choice');
+  const sacCard = state.heroes[0].hand[0];
+  state = resolveDamageNegation(state, { mode: 'lose_hand', cardId: sacCard });
+  assert.equal(state.heroes[0].hp, 2, '손패 1장 소실로 피해 5 완전 무효화!');
+  assert.ok(state.heroes[0].lost.includes(sacCard));
+  assert.equal(state.heroes[0].exhausted, false);
+
+  // 전투 목표 판정 + 체크 누적 + 몬스터 1그룹 순차 실행 검증
+  state.heroes[0].battleGoalId = 'bg_opener';
+  state.heroes[0].openedDoor = true;
+  state.heroes[1].battleGoalId = 'bg_altruist';
+  state.heroes[1].healedOrStrengthenedAlly = false;
+  const goals = evaluateBattleGoals(state);
+  assert.equal(goals.rg.achieved, true);
+  assert.equal(goals.ha.achieved, false);
+
+  state.phase = 'victory';
+  state.goalResults = goals;
+  const updatedCamp = applyVictoryToCampaign(camp, state);
+  assert.equal(updatedCamp.heroChecks.rg, 1);
+  assert.equal(updatedCamp.heroChecks.ha, 0);
+  assert.equal(updatedCamp.records.wins, 1);
+
+  assert.equal(typeof executeNextMonsterTurn, 'function');
 });

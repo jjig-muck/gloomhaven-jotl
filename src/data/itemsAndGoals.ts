@@ -1,4 +1,121 @@
-import type { BattleGoalDef, ItemDef } from '../types/game';
+import type { BattleGoalDef, HeroClassId, ItemDef, PerkDef } from '../types/game';
+
+/** 용병별 보정 덱 특전(Perk) 정의 — 전투 목표 체크 3개당 1개 해금 */
+export const HERO_PERKS: Record<HeroClassId, PerkDef[]> = {
+  rg: [
+    {
+      id: 'rg_p1',
+      labelKo: '[-1] 보정 카드 2장 제거',
+      removeValues: [-1, -1],
+    },
+    {
+      id: 'rg_p2',
+      labelKo: '[-2] 제거 & [+1] 보정 카드 1장 추가',
+      removeValues: [-2],
+      addCards: [{ label: '+1', value: 1, imgIdx: 7 }],
+    },
+    {
+      id: 'rg_p3',
+      labelKo: '[+0] 2장 제거 & [+1] 2장 추가',
+      removeValues: [0, 0],
+      addCards: [
+        { label: '+1', value: 1, imgIdx: 8 },
+        { label: '+1', value: 1, imgIdx: 9 },
+      ],
+    },
+    {
+      id: 'rg_p4',
+      labelKo: '[+2] 보정 카드 2장 추가 (강타 강화)',
+      addCards: [
+        { label: '+2', value: 2, imgIdx: 18 },
+        { label: '+2', value: 2, imgIdx: 18 },
+      ],
+    },
+  ],
+  ha: [
+    {
+      id: 'ha_p1',
+      labelKo: '[-1] 보정 카드 2장 제거',
+      removeValues: [-1, -1],
+    },
+    {
+      id: 'ha_p2',
+      labelKo: '[+0] 1장 제거 & [+2] 1장 추가',
+      removeValues: [0],
+      addCards: [{ label: '+2', value: 2, imgIdx: 18 }],
+    },
+    {
+      id: 'ha_p3',
+      labelKo: '[+1] 보정 카드 2장 추가',
+      addCards: [
+        { label: '+1', value: 1, imgIdx: 7 },
+        { label: '+1', value: 1, imgIdx: 8 },
+      ],
+    },
+    {
+      id: 'ha_p4',
+      labelKo: '[-2] 제거 & [+1] 1장 추가',
+      removeValues: [-2],
+      addCards: [{ label: '+1', value: 1, imgIdx: 10 }],
+    },
+  ],
+  de: [
+    {
+      id: 'de_p1',
+      labelKo: '[-1] 보정 카드 4장 제거 (2쌍)',
+      removeValues: [-1, -1, -1, -1],
+    },
+    {
+      id: 'de_p2',
+      labelKo: '[-2] 제거 & [+1] 1장 추가',
+      removeValues: [-2],
+      addCards: [{ label: '+1', value: 1, imgIdx: 7 }],
+    },
+    {
+      id: 'de_p3',
+      labelKo: '[+0] 2장 제거 & [+2] 1장 추가',
+      removeValues: [0, 0],
+      addCards: [{ label: '+2', value: 2, imgIdx: 18 }],
+    },
+    {
+      id: 'de_p4',
+      labelKo: '[+1] 보정 카드 2장 추가',
+      addCards: [
+        { label: '+1', value: 1, imgIdx: 8 },
+        { label: '+1', value: 1, imgIdx: 9 },
+      ],
+    },
+  ],
+  vw: [
+    {
+      id: 'vw_p1',
+      labelKo: '[-2] 보정 카드 1장 제거',
+      removeValues: [-2],
+    },
+    {
+      id: 'vw_p2',
+      labelKo: '[-1] 보정 카드 2장 제거',
+      removeValues: [-1, -1],
+    },
+    {
+      id: 'vw_p3',
+      labelKo: '[+0] 1장 제거 & [+1] 2장 추가',
+      removeValues: [0],
+      addCards: [
+        { label: '+1', value: 1, imgIdx: 7 },
+        { label: '+1', value: 1, imgIdx: 8 },
+      ],
+    },
+    {
+      id: 'vw_p4',
+      labelKo: '[+2] 보정 카드 2장 추가',
+      addCards: [
+        { label: '+2', value: 2, imgIdx: 18 },
+        { label: '+2', value: 2, imgIdx: 18 },
+      ],
+    },
+  ],
+};
 
 /** 시나리오 2 완료 후 해금되는 상점 아이템 13종 (공식 사자의 턱 #001~013) */
 export const SHOP_ITEMS: ItemDef[] = [

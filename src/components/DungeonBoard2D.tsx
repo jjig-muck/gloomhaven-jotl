@@ -8,30 +8,34 @@ interface DungeonBoard2DProps {
   state: BattleState;
   reachableKeys: Set<string>;
   attackTargetKeys: Set<string>;
+  disadvantageTargetKeys?: Set<string>;
   healTargetHeroMap: Map<string, HeroClassId>;
   activeHeroClass: HeroClassId | null;
   onClickHex: (q: number, r: number) => void;
+  onInspectHex?: (q: number, r: number) => void;
 }
 
 const HEX_SIZE = 38; // Pointy-top 육각 반지름 (px)
 const HEX_W = Math.round(Math.sqrt(3) * HEX_SIZE); // ~66px
 const HEX_H = HEX_SIZE * 2; // 76px
 
-/** Axial(q, r) → 2D 픽셀 좌표 */
+/** Axial(q, r) -> 2D 픽셀 좌표 */
 function axialToPixel(q: number, r: number): { x: number; y: number } {
   const x = HEX_SIZE * Math.sqrt(3) * (q + r / 2);
   const y = HEX_SIZE * 1.5 * r;
   return { x, y };
 }
 
-/** iOS Safari 안전 순수 HTML+CSS 2D 전술 육각 던전 보드 */
+/** 마딱 수준 순수 HTML+CSS 2D 전술 육각 던전 보드 (iOS Safari 호환) */
 export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
   state,
   reachableKeys,
   attackTargetKeys,
+  disadvantageTargetKeys,
   healTargetHeroMap,
   activeHeroClass,
   onClickHex,
+  onInspectHex,
 }) => {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [fitScale, setFitScale] = useState(1);
@@ -62,8 +66,8 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
       const vw = el.clientWidth;
       const vh = el.clientHeight;
       if (vw <= 0 || vh <= 0) return;
-      const s = Math.min((vw - 12) / bounds.width, (vh - 12) / bounds.height, 1.35);
-      setFitScale(Math.max(0.45, s));
+      const s = Math.min((vw - 10) / bounds.width, (vh - 10) / bounds.height, 1.55);
+      setFitScale(Math.max(0.38, s));
     };
     recalc();
     const ro = new ResizeObserver(recalc);
@@ -72,6 +76,8 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
   }, [bounds.width, bounds.height]);
 
   const effectiveScale = fitScale * userZoom;
+  const isTargeting =
+    reachableKeys.size > 0 || attackTargetKeys.size > 0 || healTargetHeroMap.size > 0;
 
   return (
     <div className="jl-board-wrapper">
@@ -92,7 +98,7 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
               transformOrigin: 'top left',
             }}
           >
-            {/* 1. 육각 타일 바닥 & 지형 토큰 */}
+            {/* 1. 육각 타일 바닥 · 지형 · 실물 토큰 · 영웅 · 몬스터 */}
             {state.tiles.map((tile) => {
               const { x, y } = axialToPixel(tile.q, tile.r);
               const left = x - bounds.minX;
@@ -102,25 +108,52 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
               const isReachable = reachableKeys.has(key);
               const isAttackTarget = attackTargetKeys.has(key);
               const isHealTarget = healTargetHeroMap.has(key);
-              const clickable = isReachable || isAttackTarget || isHealTarget;
+              const isDisadvTarget = Boolean(disadvantageTargetKeys?.has(key));
+              const isCandidate = isReachable || isAttackTarget || isHealTarget;
 
               const heroHere = state.heroes.find((h) => !h.exhausted && h.q === tile.q && h.r === tile.r);
               const monsterHere = state.monsters.find((m) => m.hp > 0 && m.q === tile.q && m.r === tile.r);
+
+              const hasInspectable =
+                revealed &&
+                Boolean(
+                  heroHere ||
+                    monsterHere ||
+                    tile.terrain === 'objective' ||
+                    tile.terrain === 'trap' ||
+                    tile.terrain === 'hazard' ||
+                    tile.terrain === 'door' ||
+                    tile.hasTreasure ||
+                    tile.hasCoin,
+                );
 
               return (
                 <button
                   key={key}
                   type="button"
+                  data-hex-key={key}
+                  aria-label={
+                    monsterHere
+                      ? `${monsterHere.nameKo} HP ${monsterHere.hp}`
+                      : heroHere
+                        ? `${heroHere.nameKo} HP ${heroHere.hp}`
+                        : `육각칸 ${key}`
+                  }
                   onClick={() => {
-                    if (clickable) onClickHex(tile.q, tile.r);
+                    if (isCandidate) {
+                      onClickHex(tile.q, tile.r);
+                    } else if (!isTargeting && hasInspectable && onInspectHex) {
+                      onInspectHex(tile.q, tile.r);
+                    }
                   }}
                   className={[
                     'jl-hex',
                     `terrain-${tile.terrain}`,
                     revealed ? 'is-revealed' : 'is-hidden',
-                    isReachable ? 'is-reachable' : '',
-                    isAttackTarget ? 'is-attack-target' : '',
-                    isHealTarget ? 'is-heal-target' : '',
+                    isReachable ? 'is-reachable cand-move' : '',
+                    isAttackTarget ? 'is-attack-target cand-atk' : '',
+                    isHealTarget ? 'is-heal-target cand-heal' : '',
+                    isTargeting && !isCandidate ? 'is-dimmed' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -131,7 +164,6 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                     height: `${HEX_H}px`,
                   }}
                 >
-                  {/* 지형 실물 토큰 */}
                   {revealed && tile.terrain === 'door' && !tile.doorOpen && (
                     <img
                       src={assetUrl('tokens/gloomhaven/doors/gh-wood-door.png')}
@@ -176,12 +208,13 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                         draggable={false}
                       />
                       <span className="jl-unit-hp-bar obj">
-                        <i>{tile.objectiveHp}/{tile.objectiveMaxHp}</i>
+                        <i>
+                          {tile.objectiveHp}/{tile.objectiveMaxHp}
+                        </i>
                       </span>
                     </div>
                   )}
 
-                  {/* 금화 & 보물 상자 */}
                   {revealed && tile.hasCoin && !monsterHere && (
                     <img
                       src={assetUrl('tokens/gloomhaven/treasures/gh-coin-1.png')}
@@ -199,20 +232,42 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                     />
                   )}
 
-                  {/* 영웅 유닛 */}
+                  {/* 영웅 유닛 (실물 매트 크롭 초상화 + 상태배지 + HP바) */}
                   {heroHere && (
                     <div
                       className={`jl-hero-token ${activeHeroClass === heroHere.heroClass ? 'is-active' : ''}`}
                       style={{ borderColor: HERO_CLASSES[heroHere.heroClass].themeColor }}
                     >
-                      <span className="jl-hero-short">{heroHere.nameKo.slice(0, 2)}</span>
+                      <img
+                        src={assetUrl(HERO_CLASSES[heroHere.heroClass].matImagePath)}
+                        alt={heroHere.nameKo}
+                        className="jl-hero-portrait"
+                        draggable={false}
+                      />
+                      {heroHere.shield > 0 && (
+                        <span className="jl-hero-shield-badge">🛡{heroHere.shield}</span>
+                      )}
                       <span className="jl-unit-hp-bar hero">
                         <span
                           className="fill"
-                          style={{ width: `${Math.round((heroHere.hp / heroHere.maxHp) * 100)}%` }}
+                          style={{
+                            width: `${Math.round((heroHere.hp / heroHere.maxHp) * 100)}%`,
+                          }}
                         />
                         <i>{heroHere.hp}</i>
                       </span>
+                      {heroHere.conditions.length > 0 && (
+                        <div className="jl-unit-conds">
+                          {heroHere.conditions.slice(0, 2).map((c) => (
+                            <span
+                              key={c}
+                              style={{ backgroundColor: CONDITION_LABEL_KO[c].color }}
+                              className="jl-cond-dot"
+                              title={CONDITION_LABEL_KO[c].label}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -233,7 +288,9 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                       <span className="jl-unit-hp-bar monster">
                         <span
                           className="fill"
-                          style={{ width: `${Math.round((monsterHere.hp / monsterHere.maxHp) * 100)}%` }}
+                          style={{
+                            width: `${Math.round((monsterHere.hp / monsterHere.maxHp) * 100)}%`,
+                          }}
                         />
                         <i>{monsterHere.hp}</i>
                       </span>
@@ -251,11 +308,13 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                       )}
                     </div>
                   )}
+
+                  {isDisadvTarget && <span className="jl-disadv-badge">불리!</span>}
                 </button>
               );
             })}
 
-            {/* 2. 플로팅 전투 팝업 (데미지/힐/보정카드) */}
+            {/* 2. 플로팅 전투 팝업 (보정카드/피해/치유 — 최상단 경계 침범 방지 클램프) */}
             {state.popups.slice(-5).map((pop) => {
               const { x, y } = axialToPixel(pop.q, pop.r);
               return (
@@ -264,7 +323,7 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                   className={`jl-combat-popup tone-${pop.tone}`}
                   style={{
                     left: `${x - bounds.minX + HEX_W / 2}px`,
-                    top: `${y - bounds.minY + 6}px`,
+                    top: `${Math.max(36, y - bounds.minY + 12)}px`,
                   }}
                 >
                   <strong>{pop.text}</strong>
@@ -276,15 +335,23 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
         </div>
       </div>
 
-      {/* 보드 우측 상단 줌 조절 */}
+      {/* 보드 우상단 줌 */}
       <div className="jl-board-zoom-ctrls">
-        <button type="button" onClick={() => setUserZoom((z) => Math.max(0.75, +(z - 0.15).toFixed(2)))}>
+        <button
+          type="button"
+          onClick={() => setUserZoom((z) => Math.max(0.7, +(z - 0.15).toFixed(2)))}
+          title="축소"
+        >
           -
         </button>
-        <button type="button" onClick={() => setUserZoom(1)}>
+        <button type="button" onClick={() => setUserZoom(1)} title="화면 맞춤">
           맞춤
         </button>
-        <button type="button" onClick={() => setUserZoom((z) => Math.min(1.6, +(z + 0.15).toFixed(2)))}>
+        <button
+          type="button"
+          onClick={() => setUserZoom((z) => Math.min(1.65, +(z + 0.15).toFixed(2)))}
+          title="확대"
+        >
           +
         </button>
       </div>

@@ -9,7 +9,7 @@ interface ScenarioResultModalProps {
   onNextOrReturn: () => void;
 }
 
-/** 시나리오 승리 / 패배 정산 모달 */
+/** 시나리오 승리 / 패배 정산 모달 (전투 목표 실제 달성 판정 포함) */
 export const ScenarioResultModal: React.FC<ScenarioResultModalProps> = ({
   state,
   onRetry,
@@ -22,7 +22,7 @@ export const ScenarioResultModal: React.FC<ScenarioResultModalProps> = ({
     <div className="jl-modal-backdrop">
       <div className="jl-modal-card result-modal">
         <div className="jl-result-head">
-          <h2>{won ? `${sc.titleKo} 승리!` : `${sc.titleKo} 실패`}</h2>
+          <h2>{won ? `🏆 ${sc.titleKo} 승리!` : `💀 ${sc.titleKo} 실패`}</h2>
           <p>
             {won
               ? state.scenarioId === 2
@@ -37,12 +37,18 @@ export const ScenarioResultModal: React.FC<ScenarioResultModalProps> = ({
         <div className="jl-result-heroes">
           {state.heroes.map((h) => {
             const goal = h.battleGoalId ? getBattleGoalById(h.battleGoalId) : null;
+            const achieved = state.goalResults?.[h.heroClass]?.achieved;
             return (
               <div key={h.heroClass} className="jl-result-hero-row">
                 <strong>{h.nameKo}</strong>
                 <span>루팅 +{h.gold}G {won ? `(+보상 ${sc.rewardGold}G)` : ''}</span>
                 <span>획득 +{h.xp}XP {won ? `(+보상 ${sc.rewardXp}XP)` : ''}</span>
-                {goal && <small>전투 목표: {goal.nameKo} ({goal.conditionKo})</small>}
+                {goal && (
+                  <small style={{ color: won && achieved ? '#4ade80' : '#cbd5e1' }}>
+                    🎯 전투 목표 [{goal.nameKo}]:{' '}
+                    {won ? (achieved ? '✓ 달성! (체크 +1)' : '✗ 미달성') : goal.conditionKo}
+                  </small>
+                )}
               </div>
             );
           })}

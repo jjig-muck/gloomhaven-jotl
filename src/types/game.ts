@@ -117,7 +117,7 @@ export interface MonsterAbilityCardDef {
   shuffle: boolean;
   imagePath: string;
   summaryKo: string;
-  moveMod: number; // null이면 이동 안 함 대신 아래 canMove로 제어
+  moveMod: number; // canMove로 이동 여부 제어
   canMove: boolean;
   attackMod: number;
   canAttack: boolean;
@@ -175,6 +175,14 @@ export interface BattleGoalDef {
   imagePath: string;
 }
 
+/** 용병 특전(Perk) 정의 — 체크 3개당 1개 해금 */
+export interface PerkDef {
+  id: string;
+  labelKo: string;
+  removeValues?: number[];
+  addCards?: Array<{ label: string; value: number; imgIdx: number }>;
+}
+
 /** 시나리오별 해금 규칙 (원작 5단계 튜토리얼) */
 export interface ScenarioRulesUnlock {
   cardTier: 'a' | 'b' | '1' | '1x';
@@ -213,6 +221,13 @@ export interface ScenarioDef {
   spawns: MonsterSpawnSpec[];
 }
 
+/** 영웅 피격 방어 장비 버프 */
+export interface HeroRoundDefenseBuff {
+  armorShield: number;
+  shieldItem: number;
+  attackerDisadvantage: boolean;
+}
+
 /** 전투 중 영웅 런타임 상태 */
 export interface HeroActor {
   heroClass: HeroClassId;
@@ -237,8 +252,21 @@ export interface HeroActor {
   usedItems: string[]; // 'spent' 또는 'consumed' 상태 기록
   activeTopDone: boolean;
   activeBottomDone: boolean;
+  activeTopCardId: string | null;
+  activeBottomCardId: string | null;
+  usedBasicTop: boolean;
+  usedBasicBottom: boolean;
+  modDeck: AttackModifierCard[];
+  modDiscard: AttackModifierCard[];
+  roundDefenseBuff: HeroRoundDefenseBuff;
   consumedElementBonus: { move: number; attack: number; condition?: ConditionType };
   battleGoalId: string | null;
+  // 전투 목표 실제 판정용 트래커
+  minHpReached: number;
+  healedOrStrengthenedAlly: boolean;
+  killedElite: boolean;
+  openedDoor: boolean;
+  dealtFinalBlow: boolean;
 }
 
 /** 전투 중 몬스터 인스턴스 */
@@ -282,7 +310,15 @@ export interface CombatPopup {
   modImage?: string;
 }
 
-/** 영웅이 카드 상·하단 중 실행하려고 고른 액션 모드 */
+/** 색상 구분 전투 로그 엔트리 */
+export interface BattleLogEntry {
+  id: string;
+  round: number;
+  message: string;
+  tone: 'info' | 'good' | 'warn' | 'danger' | 'loot' | 'rule';
+}
+
+/** 영웅이 카드 상·하단 중 실행하려고 고른 보드 타겟팅 액션 모드 */
 export interface PendingHeroAction {
   heroClass: HeroClassId;
   cardId: string;
@@ -290,8 +326,36 @@ export interface PendingHeroAction {
   useBasicFallback: boolean;
   action: CardHalfAction;
   remainingMove?: number;
-  phase: 'choose_hex_move' | 'choose_target_attack' | 'choose_target_heal' | 'choose_consume';
+  remainingTargets?: number;
+  attackedTargetIds?: string[];
+  itemRangeOverride?: number;
+  phase: 'choose_hex_move' | 'choose_target_attack' | 'choose_target_heal';
 }
+
+/** 플레이어 직접 선택이 필요한 모달/바텀시트 인터랙션 */
+export type PendingBattlePrompt =
+  | {
+      type: 'short_rest_confirm';
+      heroClass: HeroClassId;
+      candidateCardId: string;
+      rerolled: boolean;
+    }
+  | {
+      type: 'long_rest_pick_loss';
+      heroClass: HeroClassId;
+    }
+  | {
+      type: 'stamina_potion_pick';
+      heroClass: HeroClassId;
+    }
+  | {
+      type: 'damage_negation_choice';
+      heroClass: HeroClassId;
+      sourceLabel: string;
+      incomingDamage: number;
+      postHp: number;
+      resumeAction?: 'finish_hero_turn' | 'monster_queue';
+    };
 
 /** 전체 전투 상태 */
 export interface BattleState {
@@ -304,8 +368,6 @@ export interface BattleState {
   monsters: MonsterInstance[];
   elements: Record<ElementType, ElementCharge>;
   pendingElements: ElementType[];
-  playerModDeck: AttackModifierCard[];
-  playerModDiscard: AttackModifierCard[];
   monsterModDeck: AttackModifierCard[];
   monsterModDiscard: AttackModifierCard[];
   monsterRoundCards: Partial<Record<MonsterTypeId, MonsterAbilityCardDef>>;
@@ -313,11 +375,36 @@ export interface BattleState {
   turnQueue: TurnEntry[];
   currentTurnIndex: number;
   pendingAction: PendingHeroAction | null;
+  pendingPrompt: PendingBattlePrompt | null;
   battleGoalChoices: Record<string, string[]>;
-  logs: string[];
-  lastModDraw: { actor: string; card: AttackModifierCard; advantageCard?: AttackModifierCard; mode: 'normal' | 'advantage' | 'disadvantage' } | null;
+  goalResults?: Record<string, { goalId: string; achieved: boolean }>;
+  logs: BattleLogEntry[];
+  lastModDraw: {
+    actor: string;
+    card: AttackModifierCard;
+    advantageCard?: AttackModifierCard;
+    mode: 'normal' | 'advantage' | 'disadvantage';
+  } | null;
+  lastMonsterTurnSummary?: {
+    monsterType: MonsterTypeId;
+    card: MonsterAbilityCardDef;
+    events: string[];
+  } | null;
+  lastRoomReveal?: {
+    roomId: number;
+    newMonsterTypes: MonsterTypeId[];
+  } | null;
   popups: CombatPopup[];
   seed: number;
+}
+
+/** 캠페인 전적 기록 */
+export interface BattleRecordEntry {
+  timestamp: number;
+  scenarioId: 1 | 2 | 3 | 4 | 5;
+  status: 'victory' | 'defeat';
+  rounds: number;
+  heroes: HeroClassId[];
 }
 
 /** 로컬 스토리지 저장용 캠페인 진행 상태 */
@@ -328,6 +415,13 @@ export interface CampaignProgress {
   sandboxUnlockAll: boolean;
   heroGold: Record<HeroClassId, number>;
   heroXp: Record<HeroClassId, number>;
+  heroChecks: Record<HeroClassId, number>;
+  heroPerks: Record<HeroClassId, string[]>;
   heroOwnedItems: Record<HeroClassId, string[]>;
   heroEquippedItems: Record<HeroClassId, string[]>;
+  records: {
+    wins: number;
+    losses: number;
+    history: BattleRecordEntry[];
+  };
 }

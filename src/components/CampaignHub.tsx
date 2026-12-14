@@ -1,33 +1,42 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { HERO_CLASSES } from '../data/heroes';
+import { HERO_PERKS } from '../data/itemsAndGoals';
 import { SCENARIOS } from '../data/scenarios';
 import type { CampaignProgress, HeroClassId } from '../types/game';
 import { assetUrl } from '../utils/assets';
+import type { SavedBattleSummary } from '../utils/storage';
 
 interface CampaignHubProps {
   campaign: CampaignProgress;
+  savedBattle: SavedBattleSummary | null;
+  onResumeBattle: () => void;
   onSelectParty: (pair: [HeroClassId, HeroClassId]) => void;
+  onUnlockPerk: (heroClass: HeroClassId, perkId: string) => void;
   onToggleSandbox: () => void;
   onOpenShop: () => void;
   onResetCampaign: () => void;
   onStartScenario: (scenarioId: 1 | 2 | 3 | 4 | 5) => void;
 }
 
-/** 5단계 튜토리얼 시나리오 로드맵 & 4인 용병 투핸드 파티 편성 허브 */
+/** 5단계 튜토리얼 시나리오 로드맵 · 특전 해금 · 이어하기 허브 */
 export const CampaignHub: React.FC<CampaignHubProps> = ({
   campaign,
+  savedBattle,
+  onResumeBattle,
   onSelectParty,
+  onUnlockPerk,
   onToggleSandbox,
   onOpenShop,
   onResetCampaign,
   onStartScenario,
 }) => {
+  const [perkHero, setPerkHero] = useState<HeroClassId | null>(null);
   const heroIds: HeroClassId[] = ['rg', 'ha', 'de', 'vw'];
   const shopUnlocked = campaign.completedScenarios.includes(2) || campaign.sandboxUnlockAll;
 
   const toggleHero = (id: HeroClassId) => {
     const [a, b] = campaign.selectedHeroes;
-    if (a === id || b === id) return; // 최소 2명 유지, 다른 영웅 누르면 두 번째 교체
+    if (a === id || b === id) return;
     onSelectParty([a, id]);
   };
 
@@ -48,7 +57,8 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           <div>
             <h1>글룸헤이븐: 사자의 턱 (Jaws of the Lion)</h1>
             <p>
-              원작과 동일한 <strong>5단계 튜토리얼</strong> 학습 곡선 · 모바일 가로/세로 & 실물 카드 에디션
+              원작 공식 <strong>5단계 튜토리얼</strong> · 특전/전투목표/독립 보정덱 · 통산{' '}
+              <strong>{campaign.records?.wins ?? 0}승 {campaign.records?.losses ?? 0}패</strong>
             </p>
           </div>
           <div className="jl-hub-actions">
@@ -74,15 +84,36 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           </div>
         </header>
 
-        {/* 1. 투핸드 영웅 2인 선택 */}
+        {/* 진행 중 전투 이어하기 배너 */}
+        {savedBattle && (
+          <div className="jl-resume-banner">
+            <div>
+              <strong>
+                ▶ 진행 중인 전투 이어하기 (시나리오 {savedBattle.scenarioId} · 라운드 {savedBattle.round})
+              </strong>
+              <div className="jl-resume-sub">
+                용병: {savedBattle.heroes.map((id) => HERO_CLASSES[id].nameKo).join(' + ')}
+              </div>
+            </div>
+            <button type="button" onClick={onResumeBattle} className="jl-btn-primary">
+              이어서 출격 →
+            </button>
+          </div>
+        )}
+
+        {/* 1. 투핸드 영웅 2인 선택 + 특전 해금 */}
         <section className="jl-hub-section">
-          <h2>1. 솔로 투핸드 용병 2명 선택 (클릭해 조합 변경)</h2>
+          <h2>1. 솔로 투핸드 용병 2명 선택 & 보정덱 특전(Perk)</h2>
           <div className="jl-hero-select-grid">
             {heroIds.map((hid) => {
               const def = HERO_CLASSES[hid];
               const isLead = campaign.selectedHeroes[0] === hid;
               const isSecond = campaign.selectedHeroes[1] === hid;
               const selected = isLead || isSecond;
+              const checks = campaign.heroChecks?.[hid] ?? 0;
+              const unlockedPerks = campaign.heroPerks?.[hid] ?? [];
+              const earnedPoints = Math.floor(checks / 3);
+              const availablePoints = Math.max(0, earnedPoints - unlockedPerks.length);
 
               return (
                 <div
@@ -116,9 +147,24 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
                     </div>
                     <small>{def.roleKo}</small>
                     <div className="jl-hero-pick-stats">
-                      <span>최대 HP {def.maxHp}</span>
-                      <span>핸드 {def.handLimit}장</span>
+                      <span>HP {def.maxHp}</span>
+                      <span>핸드 {def.handLimit}</span>
                       <span>{campaign.heroGold[hid] ?? 0}G</span>
+                      <span>✓ {checks % 3}/3</span>
+                    </div>
+                    <div style={{ marginTop: '4px', display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPerkHero(hid);
+                        }}
+                        className={`jl-btn-mini ${availablePoints > 0 ? 'active' : ''}`}
+                      >
+                        {availablePoints > 0
+                          ? `⭐ 특전 해금 가능 (+${availablePoints})`
+                          : `특전 (${unlockedPerks.length}/4)`}
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -142,7 +188,10 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
                 >
                   <div className="jl-sc-head">
                     <span className="jl-sc-step">STAGE {sc.id}</span>
-                    <span className="jl-sc-stars">{'★'.repeat(sc.difficultyStars)}{'☆'.repeat(5 - sc.difficultyStars)}</span>
+                    <span className="jl-sc-stars">
+                      {'★'.repeat(sc.difficultyStars)}
+                      {'☆'.repeat(5 - sc.difficultyStars)}
+                    </span>
                     {completed && <span className="jl-sc-done-badge">✓ 완료</span>}
                   </div>
                   <h3>{sc.titleKo}</h3>
@@ -172,6 +221,50 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           </div>
         </section>
       </div>
+
+      {/* 특전 해금 모달 */}
+      {perkHero && (() => {
+        const def = HERO_CLASSES[perkHero];
+        const checks = campaign.heroChecks?.[perkHero] ?? 0;
+        const unlocked = campaign.heroPerks?.[perkHero] ?? [];
+        const pointsLeft = Math.max(0, Math.floor(checks / 3) - unlocked.length);
+        const list = HERO_PERKS[perkHero] ?? [];
+
+        return (
+          <div className="jl-modal-backdrop" onClick={() => setPerkHero(null)}>
+            <div className="jl-modal-card tutorial-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="jl-modal-header">
+                <div>
+                  <h3>⭐ {def.nameKo} — 보정 덱 특전(Perk)</h3>
+                  <p className="jl-modal-sub">
+                    전투 목표 체크 3개마다 1개 해금 가능 (누적 {checks}체크 · 사용 가능 포인트 {pointsLeft})
+                  </p>
+                </div>
+                <button type="button" className="jl-modal-close" onClick={() => setPerkHero(null)}>
+                  ✕
+                </button>
+              </div>
+              <div className="jl-sheet-opts">
+                {list.map((pk) => {
+                  const isUnlocked = unlocked.includes(pk.id);
+                  return (
+                    <button
+                      key={pk.id}
+                      type="button"
+                      disabled={isUnlocked || pointsLeft <= 0}
+                      onClick={() => onUnlockPerk(perkHero, pk.id)}
+                      className={`jl-btn ${isUnlocked ? 'pri' : ''}`}
+                    >
+                      {isUnlocked ? '✓ 해금됨: ' : ''}
+                      {pk.labelKo}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
