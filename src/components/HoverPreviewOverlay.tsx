@@ -103,12 +103,14 @@ export const HoverPreviewOverlay: React.FC<HoverPreviewOverlayProps> = ({ previe
         return (
           <div className="jl-hpv-unit-box" style={{ borderColor: def.themeColor }}>
             <div className="jl-hpv-unit-head">
-              <img
-                src={assetUrl(`minis/hero-${hero.heroClass}.png`)}
-                alt={hero.nameKo}
-                className="jl-hpv-unit-thumb"
-                draggable={false}
-              />
+              <div className="jl-pixel-frame-box thumb">
+                <img
+                  src={assetUrl(`pixel/hero-${hero.heroClass}.png`)}
+                  alt={hero.nameKo}
+                  className="jl-pixel-strip"
+                  draggable={false}
+                />
+              </div>
               <div>
                 <h4 className="jl-hpv-title">{hero.nameKo}</h4>
                 <div className="jl-hpv-sub-en">{def.roleKo}</div>
@@ -179,6 +181,14 @@ export const HoverPreviewOverlay: React.FC<HoverPreviewOverlayProps> = ({ previe
             </div>
             <div className="jl-hpv-meta">
               <div className="jl-hpv-header">
+                <div className={`jl-pixel-frame-box thumb ${monster.isBoss ? 'is-boss-thumb' : ''}`}>
+                  <img
+                    src={assetUrl(`pixel/monster-${monster.monsterType}.png`)}
+                    alt={monster.nameKo}
+                    className="jl-pixel-strip"
+                    draggable={false}
+                  />
+                </div>
                 <span className={`jl-hpv-tier ${monster.isBoss ? 'boss' : monster.elite ? 'elite' : ''}`}>
                   {tierLabel}
                 </span>

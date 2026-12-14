@@ -282,18 +282,18 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                 >
                   {revealed && tile.terrain === 'door' && !tile.doorOpen && (
                     <img
-                      src={assetUrl('tokens/gloomhaven/doors/gh-wood-door.png')}
+                      src={assetUrl('pixel/tokens/door.png')}
                       alt="문"
-                      className="jl-token-img"
+                      className="jl-token-img is-pixel"
                       draggable={false}
                     />
                   )}
                   {revealed && tile.terrain === 'trap' && (
                     <>
                       <img
-                        src={assetUrl('tokens/gloomhaven/traps/gh-bear-trap.png')}
+                        src={assetUrl('pixel/tokens/trap.png')}
                         alt="함정"
-                        className="jl-token-img"
+                        className="jl-token-img is-pixel"
                         draggable={false}
                       />
                       <span className="jl-trap-dmg">-{tile.trapDamage ?? 3}</span>
@@ -301,26 +301,26 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                   )}
                   {revealed && tile.terrain === 'hazard' && (
                     <img
-                      src={assetUrl('tokens/gloomhaven/hazardous-terrain/gh-hot-coals.png')}
+                      src={assetUrl('pixel/tokens/hazard.png')}
                       alt="위험지형"
-                      className="jl-token-img"
+                      className="jl-token-img is-pixel"
                       draggable={false}
                     />
                   )}
                   {revealed && tile.terrain === 'obstacle' && (
                     <img
-                      src={assetUrl('tokens/gloomhaven/obstacles/gh-boulder-1.png')}
+                      src={assetUrl('pixel/tokens/obstacle.png')}
                       alt="장애물"
-                      className="jl-token-img"
+                      className="jl-token-img is-pixel"
                       draggable={false}
                     />
                   )}
                   {revealed && tile.terrain === 'objective' && (tile.objectiveHp ?? 0) > 0 && (
                     <div className="jl-objective-unit">
                       <img
-                        src={assetUrl('tokens/gloomhaven/obstacles/gh-altar.png')}
+                        src={assetUrl('pixel/tokens/objective.png')}
                         alt="의식의 돌"
-                        className="jl-token-img"
+                        className="jl-token-img is-pixel"
                         draggable={false}
                       />
                       <span className="jl-unit-hp-bar obj">
@@ -333,17 +333,17 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
 
                   {revealed && tile.hasCoin && (
                     <img
-                      src={assetUrl('tokens/gloomhaven/treasures/gh-coin-1.png')}
+                      src={assetUrl('pixel/tokens/coin.png')}
                       alt="금화"
-                      className="jl-coin-img"
+                      className="jl-coin-img is-pixel"
                       draggable={false}
                     />
                   )}
                   {revealed && tile.hasTreasure && !tile.treasureClaimed && (
                     <img
-                      src={assetUrl('tokens/gloomhaven/treasures/gh-treasure.png')}
+                      src={assetUrl('pixel/tokens/treasure.png')}
                       alt="보물상자"
-                      className="jl-treasure-img"
+                      className="jl-treasure-img is-pixel"
                       draggable={false}
                     />
                   )}
@@ -443,12 +443,15 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                           style={{ ['--plinth-color' as string]: def.themeColor }}
                           aria-hidden="true"
                         />
-                        <img
-                          src={assetUrl(`minis/hero-${h.heroClass}.png`)}
-                          alt={h.nameKo}
-                          className="jl-mini-figure is-hero"
-                          draggable={false}
-                        />
+                        <div className="jl-pixel-frame-box is-hero">
+                          <img
+                            src={assetUrl(`pixel/hero-${h.heroClass}.png`)}
+                            alt={h.nameKo}
+                            className="jl-pixel-strip"
+                            style={{ animationDelay: `${((unit.q * 7 + unit.r * 13) % 4) * -0.22}s` }}
+                            draggable={false}
+                          />
+                        </div>
                         <div className="jl-mini-hud">
                           {h.shield > 0 && <span className="jl-mini-badge shield">🛡{h.shield}</span>}
                           {h.conditions.length > 0 && (
@@ -555,12 +558,15 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                         className={`jl-mini-plinth ${m.isBoss ? 'is-boss' : m.elite ? 'is-elite' : 'is-normal'}`}
                         aria-hidden="true"
                       />
-                      <img
-                        src={assetUrl(`minis/monster-${m.monsterType}.png`)}
-                        alt={m.nameKo}
-                        className={`jl-mini-figure ${m.isBoss ? 'is-boss' : 'is-monster'}`}
-                        draggable={false}
-                      />
+                      <div className={`jl-pixel-frame-box ${m.isBoss ? 'is-boss' : 'is-monster'}`}>
+                        <img
+                          src={assetUrl(`pixel/monster-${m.monsterType}.png`)}
+                          alt={m.nameKo}
+                          className="jl-pixel-strip"
+                          style={{ animationDelay: `${((unit.q * 7 + unit.r * 13) % 4) * -0.22}s` }}
+                          draggable={false}
+                        />
+                      </div>
                       {isDisadvTarget && <span className="jl-disadv-badge">불리!</span>}
                       <div className="jl-mini-hud">
                         <span className={`jl-mini-tier-tag ${m.isBoss ? 'boss' : m.elite ? 'elite' : ''}`}>

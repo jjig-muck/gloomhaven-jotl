@@ -550,6 +550,13 @@ button {
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.9));
 }
 
+.jl-token-img.is-pixel,
+.jl-coin-img.is-pixel,
+.jl-treasure-img.is-pixel {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 .jl-objective-unit {
   position: relative;
   display: flex;
@@ -2654,42 +2661,41 @@ button {
 
 .jl-mini-plinth {
   position: absolute;
-  bottom: 7px;
+  bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
-  width: 46px;
-  height: 16px;
+  width: 44px;
+  height: 12px;
   border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 35%, #475569 0%, #1e293b 65%, #090d16 100%);
-  border: 2px solid #cbd5e1;
-  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.94), inset 0 2px 3px rgba(255, 255, 255, 0.28);
+  background: radial-gradient(ellipse at 50% 50%, rgba(15, 23, 42, 0.85) 0%, rgba(9, 13, 22, 0.45) 75%, transparent 100%);
+  border: 1.5px solid rgba(203, 213, 225, 0.65);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.9);
   z-index: 1;
 }
 
 .jl-mini-plinth.is-hero {
   border-color: var(--plinth-color, #f59e0b);
-  background: radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.25) 0%, #1e293b 62%, #090d16 100%);
-  box-shadow: 0 0 10px var(--plinth-color, #f59e0b), 0 5px 10px rgba(0, 0, 0, 0.94);
+  box-shadow: 0 0 10px var(--plinth-color, #f59e0b), 0 4px 10px rgba(0, 0, 0, 0.92);
 }
 
 .jl-mini-plinth.is-elite {
   border-color: #fbbf24;
-  box-shadow: 0 0 12px rgba(251, 191, 36, 0.85), 0 5px 10px rgba(0, 0, 0, 0.94);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.9), 0 4px 10px rgba(0, 0, 0, 0.92);
 }
 
 .jl-mini-plinth.is-boss {
   width: 58px;
-  height: 20px;
+  height: 16px;
   border-color: #ef4444;
   box-shadow: 0 0 16px rgba(239, 68, 68, 0.95), 0 6px 12px rgba(0, 0, 0, 0.96);
 }
 
 .jl-mini-turn-aura {
   position: absolute;
-  bottom: 3px;
+  bottom: 4px;
   left: 50%;
-  width: 56px;
-  height: 24px;
+  width: 54px;
+  height: 20px;
   border-radius: 50%;
   border: 2px dashed #fde047;
   box-shadow: 0 0 14px rgba(250, 204, 21, 0.85);
@@ -2697,36 +2703,60 @@ button {
   animation: jlTurnAura 3.2s linear infinite;
 }
 
-.jl-mini-figure {
+.jl-pixel-frame-box {
   position: relative;
   z-index: 2;
-  width: 62px;
-  height: 74px;
-  object-fit: contain;
-  object-position: bottom center;
-  margin-bottom: 10px;
+  width: 64px;
+  height: 73px;
+  overflow: hidden;
+  margin-bottom: 8px;
   pointer-events: none;
-  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.9));
-  animation: jlMiniIdle 2.9s ease-in-out infinite;
+  filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.92));
   transition: transform 0.14s ease, filter 0.14s ease;
 }
 
-.jl-mini-figure.is-boss {
-  width: 76px;
-  height: 90px;
+.jl-pixel-frame-box.is-boss {
+  width: 80px;
+  height: 85px;
 }
 
-.jl-unit-mini:hover .jl-mini-figure {
-  filter: drop-shadow(0 0 10px rgba(253, 224, 71, 0.8)) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.9));
-  transform: scale(1.06) translateY(-2px);
+.jl-pixel-frame-box.thumb {
+  width: 56px;
+  height: 64px;
+  margin-bottom: 0;
+  flex-shrink: 0;
 }
 
-.jl-unit-mini.is-target-atk .jl-mini-figure {
-  filter: drop-shadow(0 0 12px rgba(248, 113, 113, 0.95)) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.9));
+.jl-pixel-frame-box.thumb.is-boss-thumb {
+  width: 64px;
+  height: 68px;
 }
 
-.jl-unit-mini.is-target-heal .jl-mini-figure {
-  filter: drop-shadow(0 0 12px rgba(45, 212, 191, 0.95)) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.9));
+.jl-pixel-strip {
+  width: 400%;
+  height: 100%;
+  max-width: none;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  animation: jlPixelStrip4 0.88s steps(4, end) infinite;
+}
+
+.jl-unit-mini.is-elite .jl-pixel-frame-box {
+  filter: drop-shadow(0 0 2px #fbbf24) drop-shadow(0 5px 4px rgba(0, 0, 0, 0.92));
+}
+
+.jl-unit-mini:hover .jl-pixel-frame-box {
+  filter: drop-shadow(0 0 10px rgba(253, 224, 71, 0.85)) drop-shadow(0 5px 4px rgba(0, 0, 0, 0.92));
+  transform: scale(1.07) translateY(-2px);
+}
+
+.jl-unit-mini.is-target-atk .jl-pixel-frame-box {
+  filter: drop-shadow(0 0 12px rgba(248, 113, 113, 0.98)) drop-shadow(0 5px 4px rgba(0, 0, 0, 0.92));
+}
+
+.jl-unit-mini.is-target-heal .jl-pixel-frame-box {
+  filter: drop-shadow(0 0 12px rgba(45, 212, 191, 0.98)) drop-shadow(0 5px 4px rgba(0, 0, 0, 0.92));
 }
 
 .jl-mini-hud {
@@ -3058,12 +3088,12 @@ button {
 .jl-fx-particle {
   position: fixed;
   pointer-events: none;
-  border-radius: 999px;
+  border-radius: 0;
   will-change: transform, opacity;
 }
 
 .jl-fx-particle.shape-shard {
-  border-radius: 2px;
+  border-radius: 0;
 }
 
 .jl-fx-chain {
@@ -3091,6 +3121,11 @@ button {
   font-weight: 900;
   text-shadow: 0 0 8px rgba(74, 222, 128, 0.9);
   pointer-events: none;
+}
+
+@keyframes jlPixelStrip4 {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-100%, 0, 0); }
 }
 
 @keyframes jlMiniIdle {
