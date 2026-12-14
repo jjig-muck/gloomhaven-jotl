@@ -404,6 +404,38 @@ button {
 
 .jl-board-canvas {
   position: relative;
+  border-radius: 14px;
+  border: 2px solid rgba(217, 169, 78, 0.48);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.88), inset 0 0 28px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  background: #0b0e14;
+}
+
+.jl-scenario-map-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.jl-map-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(5, 7, 12, 0.62) 100%);
+}
+
+.jl-hex-grid-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
 }
 
 .jl-board-zoom-ctrls {
@@ -431,78 +463,60 @@ button {
   margin: 0;
   border: none;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: #3d3834;
+  background: rgba(12, 10, 8, 0.06);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: default;
-  transition: filter 0.12s ease;
+  z-index: 3;
+  transition: background 0.14s ease, filter 0.14s ease;
 }
 
-.jl-hex::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  clip-path: polygon(
-    evenodd,
-    50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%,
-    50% 2px, calc(100% - 2px) 27%, calc(100% - 2px) 73%, 50% calc(100% - 2px), 2px 73%, 2px 27%
-  );
-  background: rgba(255, 255, 255, 0.16);
+.jl-hex:hover {
+  background: rgba(251, 191, 36, 0.14);
 }
 
 .jl-hex.is-hidden {
-  filter: brightness(0.28) saturate(0.4);
+  background: rgba(5, 8, 15, 0.86);
+  backdrop-filter: blur(2px);
 }
 
 .jl-hex.terrain-door {
-  background: #4b3828;
+  background: rgba(120, 72, 32, 0.34);
 }
 
 .jl-hex.terrain-hazard {
-  background: #5a2819;
+  background: rgba(185, 28, 28, 0.28);
 }
 
 .jl-hex.terrain-obstacle {
-  background: #2c2f36;
+  background: rgba(15, 23, 42, 0.52);
 }
 
 .jl-hex.is-reachable {
   cursor: pointer;
-  background: #166534;
-  z-index: 4;
-}
-
-.jl-hex.is-reachable::after {
-  background: #4ade80;
+  background: rgba(34, 197, 94, 0.36);
+  z-index: 5;
 }
 
 .jl-hex.is-attack-target {
   cursor: pointer;
-  background: #7f1d1d;
-  z-index: 5;
-}
-
-.jl-hex.is-attack-target::after {
-  background: #f87171;
+  background: rgba(239, 68, 68, 0.42);
+  z-index: 6;
 }
 
 .jl-hex.is-heal-target {
   cursor: pointer;
-  background: #065f46;
-  z-index: 5;
-}
-
-.jl-hex.is-heal-target::after {
-  background: #34d399;
+  background: rgba(45, 212, 191, 0.38);
+  z-index: 6;
 }
 
 .jl-token-img {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   object-fit: contain;
   pointer-events: none;
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.9));
 }
 
 .jl-trap-dmg {
@@ -511,9 +525,10 @@ button {
   font-size: 9px;
   font-weight: 800;
   color: #fecaca;
-  background: rgba(127, 29, 29, 0.9);
+  background: rgba(127, 29, 29, 0.92);
   padding: 0 4px;
   border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
 }
 
 .jl-coin-img {
@@ -524,13 +539,15 @@ button {
   right: 10px;
   object-fit: contain;
   pointer-events: none;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.85));
 }
 
 .jl-treasure-img {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
   pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.9));
 }
 
 .jl-objective-unit {
@@ -543,8 +560,8 @@ button {
 .jl-hero-token {
   position: relative;
   z-index: 3;
-  width: 42px;
-  height: 42px;
+  width: 47px;
+  height: 47px;
   border-radius: 50%;
   background: #1e293b;
   border: 3px solid #f59e0b;
@@ -552,11 +569,11 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.9);
 }
 
 .jl-hero-token.is-active {
-  box-shadow: 0 0 12px #fbbf24;
+  box-shadow: 0 0 14px #fbbf24, 0 5px 12px rgba(0, 0, 0, 0.9);
 }
 
 .jl-hero-short {
@@ -568,8 +585,8 @@ button {
 .jl-monster-standee {
   position: relative;
   z-index: 3;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 8px;
   overflow: hidden;
   border: 2.5px solid #e2e8f0;
@@ -577,16 +594,17 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.92);
 }
 
 .jl-monster-standee.is-elite {
   border-color: #fbbf24;
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.7);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.78), 0 6px 14px rgba(0, 0, 0, 0.92);
 }
 
 .jl-monster-standee.is-boss {
   border-color: #ef4444;
-  box-shadow: 0 0 12px rgba(239, 68, 68, 0.85);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.88), 0 6px 14px rgba(0, 0, 0, 0.92);
 }
 
 .jl-monster-avatar {
@@ -1782,18 +1800,22 @@ button {
 }
 
 .jl-hex.is-dimmed {
-  opacity: 0.6;
+  opacity: 1;
+  background: rgba(5, 7, 12, 0.32);
 }
 
 .jl-hex.cand-move {
+  z-index: 6;
   animation: jlCandGreen 1.25s ease-in-out infinite;
 }
 
 .jl-hex.cand-atk {
+  z-index: 6;
   animation: jlCandRed 1.15s ease-in-out infinite;
 }
 
 .jl-hex.cand-heal {
+  z-index: 6;
   animation: jlCandGreen 1.25s ease-in-out infinite;
 }
 

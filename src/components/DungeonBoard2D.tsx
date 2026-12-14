@@ -19,14 +19,27 @@ const HEX_SIZE = 38; // Pointy-top 육각 반지름 (px)
 const HEX_W = Math.round(Math.sqrt(3) * HEX_SIZE); // ~66px
 const HEX_H = HEX_SIZE * 2; // 76px
 
-/** Axial(q, r) -> 2D 픽셀 좌표 */
+/** Axial(q, r) -> 2D 픽셀 좌표 (타일 좌상단 기준) */
 function axialToPixel(q: number, r: number): { x: number; y: number } {
   const x = HEX_SIZE * Math.sqrt(3) * (q + r / 2);
   const y = HEX_SIZE * 1.5 * r;
   return { x, y };
 }
 
-/** 마딱 수준 순수 HTML+CSS 2D 전술 육각 던전 보드 (iOS Safari 호환) */
+/** 타일 좌상단 기준 6각 꼭짓점 SVG polygon points 생성 */
+function buildHexPoints(left: number, top: number): string {
+  const pts: Array<[number, number]> = [
+    [left + HEX_W * 0.5, top],
+    [left + HEX_W, top + HEX_H * 0.25],
+    [left + HEX_W, top + HEX_H * 0.75],
+    [left + HEX_W * 0.5, top + HEX_H],
+    [left, top + HEX_H * 0.75],
+    [left, top + HEX_H * 0.25],
+  ];
+  return pts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
+}
+
+/** 실물 시나리오 북 아트워크 + SVG 정밀 육각 격자 + 입체 토큰/스탠디 던전 보드 */
 export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
   state,
   reachableKeys,
@@ -53,7 +66,7 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
-    const pad = 26;
+    const pad = 28;
     const width = maxX - minX + HEX_W + pad * 2;
     const height = maxY - minY + HEX_H + pad * 2;
     return { minX: minX - pad, minY: minY - pad, width, height };
@@ -66,7 +79,7 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
       const vw = el.clientWidth;
       const vh = el.clientHeight;
       if (vw <= 0 || vh <= 0) return;
-      const s = Math.min((vw - 10) / bounds.width, (vh - 10) / bounds.height, 1.55);
+      const s = Math.min((vw - 10) / bounds.width, (vh - 10) / bounds.height, 1.6);
       setFitScale(Math.max(0.38, s));
     };
     recalc();
@@ -98,7 +111,69 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
               transformOrigin: 'top left',
             }}
           >
-            {/* 1. 육각 타일 바닥 · 지형 · 실물 토큰 · 영웅 · 몬스터 */}
+            {/* Layer 0: 시나리오 전용 고해상도 탑다운 보드게임 맵 일러스트 */}
+            <img
+              src={assetUrl(`maps/scenario-${state.scenarioId}.jpg`)}
+              alt={`시나리오 ${state.scenarioId} 던전 맵`}
+              className="jl-scenario-map-bg"
+              draggable={false}
+            />
+            <div className="jl-map-vignette" aria-hidden="true" />
+
+            {/* Layer 1: 실물 시나리오 북 인쇄 스타일 2중 정밀 SVG 육각 격자 */}
+            <svg
+              viewBox={`0 0 ${bounds.width} ${bounds.height}`}
+              className="jl-hex-grid-svg"
+              aria-hidden="true"
+            >
+              {state.tiles.map((tile) => {
+                const { x, y } = axialToPixel(tile.q, tile.r);
+                const left = x - bounds.minX;
+                const top = y - bounds.minY;
+                const pts = buildHexPoints(left, top);
+                const revealed = state.revealedRooms.includes(tile.roomId) || tile.terrain === 'door';
+                const key = `${tile.q},${tile.r}`;
+                const isReach = reachableKeys.has(key);
+                const isAtk = attackTargetKeys.has(key);
+                const isHeal = healTargetHeroMap.has(key);
+
+                let stroke = revealed
+                  ? 'rgba(253, 224, 150, 0.48)'
+                  : 'rgba(148, 163, 184, 0.22)';
+                let strokeW = 1.3;
+                if (isReach) {
+                  stroke = '#4ade80';
+                  strokeW = 2.6;
+                } else if (isAtk) {
+                  stroke = '#f87171';
+                  strokeW = 2.8;
+                } else if (isHeal) {
+                  stroke = '#2dd4bf';
+                  strokeW = 2.6;
+                }
+
+                return (
+                  <g key={`svg-${key}`}>
+                    <polygon
+                      points={pts}
+                      fill="none"
+                      stroke="rgba(0, 0, 0, 0.68)"
+                      strokeWidth={strokeW + 1.8}
+                      strokeLinejoin="round"
+                    />
+                    <polygon
+                      points={pts}
+                      fill="none"
+                      stroke={stroke}
+                      strokeWidth={strokeW}
+                      strokeLinejoin="round"
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {/* Layer 2: 반투명 육각 타일 히트 영역 · 안개 장막 · 실물 토큰 · 영웅 · 몬스터 스탠디 */}
             {state.tiles.map((tile) => {
               const { x, y } = axialToPixel(tile.q, tile.r);
               const left = x - bounds.minX;
@@ -232,7 +307,7 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
                     />
                   )}
 
-                  {/* 영웅 유닛 (실물 매트 크롭 초상화 + 상태배지 + HP바) */}
+                  {/* 영웅 유닛 (실물 매트 크롭 초상화 + 입체 링 + HP바) */}
                   {heroHere && (
                     <div
                       className={`jl-hero-token ${activeHeroClass === heroHere.heroClass ? 'is-active' : ''}`}
@@ -314,7 +389,7 @@ export const DungeonBoard2D: React.FC<DungeonBoard2DProps> = ({
               );
             })}
 
-            {/* 2. 플로팅 전투 팝업 (보정카드/피해/치유 — 최상단 경계 침범 방지 클램프) */}
+            {/* Layer 3: 플로팅 전투 팝업 */}
             {state.popups.slice(-5).map((pop) => {
               const { x, y } = axialToPixel(pop.q, pop.r);
               return (
