@@ -1,0 +1,1489 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg-dark: #0d1018;
+  --bg-panel: #151b28;
+  --bg-card: #1d2536;
+  --border: rgba(255, 255, 255, 0.13);
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent-gold: #f59e0b;
+  --accent-crimson: #dc2626;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 0%, #1c1824 0%, #0d1018 70%);
+  color: var(--text-main);
+  font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* =====================================================
+ *  하스스톤식 전투 쉘 (모바일 가로 Landscape 최우선)
+ * ===================================================== */
+.jl-battle-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.jl-top-hud {
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  background: rgba(13, 16, 24, 0.96);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.jl-hud-left,
+.jl-hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.jl-hud-stage {
+  background: #b45309;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.jl-hud-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.jl-elements-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.jl-el-pill {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+}
+
+.jl-el-pill.charge-inert {
+  opacity: 0.3;
+}
+
+.jl-el-pill.charge-waning {
+  opacity: 0.72;
+  border-color: #fbbf24;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.45);
+}
+
+.jl-el-pill.charge-strong {
+  opacity: 1;
+  border-color: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.85);
+}
+
+.jl-hud-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.jl-hud-btn.active {
+  background: #d97706;
+  border-color: #f59e0b;
+}
+
+.jl-hud-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.jl-toast {
+  background: rgba(2, 132, 199, 0.92);
+  color: #fff;
+  font-size: 12px;
+  padding: 4px 12px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+/* 중앙 메인 테이블: 좌측 사이드바 + 중앙 2D 보드 */
+.jl-table-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.jl-turn-sidebar {
+  background: rgba(18, 23, 36, 0.92);
+  border-right: 1px solid var(--border);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.jl-sidebar-heroes {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.jl-hero-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 4px solid #f59e0b;
+  border-radius: 8px;
+  padding: 5px 7px;
+  cursor: pointer;
+}
+
+.jl-hero-card.is-focused {
+  box-shadow: 0 0 0 1.5px #f59e0b;
+}
+
+.jl-hero-card.is-exhausted {
+  opacity: 0.45;
+}
+
+.jl-hero-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+
+.jl-hp-pill {
+  color: #fca5a5;
+  font-weight: 800;
+  font-size: 11.5px;
+}
+
+.jl-hero-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.jl-hero-counts .gold {
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.jl-hero-counts .xp {
+  color: #93c5fd;
+  font-weight: 700;
+}
+
+.jl-hero-conds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 3px;
+}
+
+.jl-cond-chip {
+  font-size: 9.5px;
+  color: #090d16;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.jl-hero-goal-line {
+  font-size: 10px;
+  color: #fde68a;
+  margin-top: 2px;
+}
+
+.jl-hero-items-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.jl-mini-item-btn {
+  background: #334155;
+  color: #f8fafc;
+  border: none;
+  border-radius: 4px;
+  font-size: 9.5px;
+  padding: 2px 5px;
+}
+
+.jl-mini-item-btn.used {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+.jl-sidebar-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.jl-sidebar-subhead {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.jl-timeline-empty {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.jl-timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.jl-timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 10.5px;
+}
+
+.jl-timeline-row.is-current {
+  background: rgba(245, 158, 11, 0.24);
+  border: 1px solid #f59e0b;
+}
+
+.jl-timeline-row.is-done {
+  opacity: 0.45;
+}
+
+.jl-tl-init {
+  width: 22px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: #0f172a;
+  color: #fbbf24;
+  font-weight: 800;
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+
+.jl-tl-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.jl-tl-info strong {
+  display: block;
+  font-size: 11px;
+}
+
+.jl-tl-mcard-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #cbd5e1;
+  font-size: 9.5px;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.jl-last-mod-box {
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+  padding: 4px;
+  text-align: center;
+}
+
+.jl-last-mod-label {
+  font-size: 10px;
+  margin-bottom: 3px;
+}
+
+.jl-last-mod-img {
+  width: 84px;
+  border-radius: 4px;
+}
+
+.jl-monster-summary-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.jl-stat-chip-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-size: 9.5px;
+}
+
+/* =====================================================
+ *  2D 육각 던전 보드
+ * ===================================================== */
+.jl-board-region {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, #1d2233 0%, #0d1018 85%);
+}
+
+.jl-board-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.jl-board-viewport {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jl-board-stage {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.jl-board-canvas {
+  position: relative;
+}
+
+.jl-board-zoom-ctrls {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  z-index: 20;
+}
+
+.jl-board-zoom-ctrls button {
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.jl-hex {
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  border: none;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: #3d3834;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  transition: filter 0.12s ease;
+}
+
+.jl-hex::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  clip-path: polygon(
+    evenodd,
+    50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%,
+    50% 2px, calc(100% - 2px) 27%, calc(100% - 2px) 73%, 50% calc(100% - 2px), 2px 73%, 2px 27%
+  );
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.jl-hex.is-hidden {
+  filter: brightness(0.28) saturate(0.4);
+}
+
+.jl-hex.terrain-door {
+  background: #4b3828;
+}
+
+.jl-hex.terrain-hazard {
+  background: #5a2819;
+}
+
+.jl-hex.terrain-obstacle {
+  background: #2c2f36;
+}
+
+.jl-hex.is-reachable {
+  cursor: pointer;
+  background: #166534;
+  z-index: 4;
+}
+
+.jl-hex.is-reachable::after {
+  background: #4ade80;
+}
+
+.jl-hex.is-attack-target {
+  cursor: pointer;
+  background: #7f1d1d;
+  z-index: 5;
+}
+
+.jl-hex.is-attack-target::after {
+  background: #f87171;
+}
+
+.jl-hex.is-heal-target {
+  cursor: pointer;
+  background: #065f46;
+  z-index: 5;
+}
+
+.jl-hex.is-heal-target::after {
+  background: #34d399;
+}
+
+.jl-token-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.jl-trap-dmg {
+  position: absolute;
+  bottom: 6px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.9);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.jl-coin-img {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  bottom: 8px;
+  right: 10px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.jl-treasure-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.jl-objective-unit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.jl-hero-token {
+  position: relative;
+  z-index: 3;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #1e293b;
+  border: 3px solid #f59e0b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+.jl-hero-token.is-active {
+  box-shadow: 0 0 12px #fbbf24;
+}
+
+.jl-hero-short {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.jl-monster-standee {
+  position: relative;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2.5px solid #e2e8f0;
+  background: #111827;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jl-monster-standee.is-elite {
+  border-color: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.7);
+}
+
+.jl-monster-standee.is-boss {
+  border-color: #ef4444;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.85);
+}
+
+.jl-monster-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.jl-monster-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 7.5px;
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+  padding: 0 3px;
+}
+
+.jl-unit-hp-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 11px;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jl-unit-hp-bar .fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #16a34a;
+}
+
+.jl-unit-hp-bar.monster .fill {
+  background: #dc2626;
+}
+
+.jl-unit-hp-bar i {
+  position: relative;
+  z-index: 2;
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.jl-unit-conds {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: flex;
+  gap: 2px;
+}
+
+.jl-cond-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid #000;
+}
+
+.jl-combat-popup {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  z-index: 15;
+  pointer-events: none;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #fbbf24;
+  border-radius: 6px;
+  padding: 2px 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.jl-combat-popup strong {
+  display: block;
+  font-size: 11.5px;
+  color: #fff;
+}
+
+.jl-combat-popup.tone-crit strong {
+  color: #fbbf24;
+}
+
+.jl-combat-popup.tone-heal strong {
+  color: #4ade80;
+}
+
+.jl-combat-popup.tone-loot strong {
+  color: #fde68a;
+}
+
+.jl-combat-popup small {
+  font-size: 9px;
+  color: #cbd5e1;
+}
+
+/* =====================================================
+ *  하단 하스스톤식 카드 핸드 도크
+ * ===================================================== */
+.jl-hand-dock {
+  flex-shrink: 0;
+  background: rgba(12, 16, 26, 0.97);
+  border-top: 1.5px solid rgba(245, 158, 11, 0.35);
+  display: flex;
+  flex-direction: column;
+}
+
+.jl-dock-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  overflow-x: auto;
+}
+
+.jl-dock-hero-tabs {
+  display: flex;
+  gap: 5px;
+}
+
+.jl-dock-tab {
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.jl-dock-tab.active {
+  background: #9a3412;
+  border-color: #f97316;
+  color: #fff;
+}
+
+.jl-dock-tab.ready small {
+  color: #86efac;
+  font-weight: 700;
+}
+
+.jl-turn-banner {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.jl-turn-banner .pending-msg {
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.jl-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.jl-dock-collapse-btn {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+
+.jl-dock-body {
+  padding: 6px 10px 8px;
+  overflow-x: auto;
+}
+
+/* 하스스톤식 부채꼴 카드 덱 */
+.jl-hearthstone-fan {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 152px;
+  padding: 6px 4px 2px;
+}
+
+.jl-fan-slot {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.jl-fan-slot:hover {
+  transform: translateY(-10px) scale(1.04);
+  z-index: 10;
+}
+
+/* 실물 PNG 카드 + 한글 오버레이 */
+.jl-ability-card {
+  position: relative;
+  width: 112px;
+  height: 156px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0f172a;
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.jl-ability-card.is-compact {
+  width: 96px;
+  height: 134px;
+}
+
+.jl-ability-card.selected-order-1 {
+  border-color: #fbbf24;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.75);
+  transform: translateY(-6px);
+}
+
+.jl-ability-card.selected-order-2 {
+  border-color: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+  transform: translateY(-6px);
+}
+
+.jl-ability-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.jl-card-pick-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 4;
+  background: rgba(15, 23, 42, 0.92);
+  color: #fde68a;
+  border: 1px solid #fbbf24;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.jl-card-ko-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 14, 24, 0.88) 0%,
+    rgba(10, 14, 24, 0.68) 48%,
+    rgba(10, 14, 24, 0.9) 100%
+  );
+  padding: 4px 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #f8fafc;
+}
+
+.jl-card-ko-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.jl-card-ko-init {
+  background: #b45309;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.jl-card-ko-name {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fde68a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jl-card-ko-half {
+  font-size: 9px;
+  line-height: 1.25;
+  display: flex;
+  gap: 3px;
+  background: rgba(15, 23, 42, 0.78);
+  padding: 3px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.jl-half-badge {
+  background: #334155;
+  color: #fff;
+  font-size: 8px;
+  font-weight: 800;
+  padding: 1px 3px;
+  border-radius: 3px;
+  align-self: flex-start;
+  flex-shrink: 0;
+}
+
+/* 내 차례 실행 카드 페어 */
+.jl-active-pair-wrap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.jl-exec-card-box {
+  display: flex;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px;
+  align-items: center;
+}
+
+.jl-exec-half-buttons {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.jl-exec-half-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.jl-half-btn {
+  text-align: left;
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-size: 10.5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.jl-half-btn.top:not(:disabled) {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(185, 28, 28, 0.25);
+}
+
+.jl-half-btn.bottom:not(:disabled) {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(2, 132, 199, 0.25);
+}
+
+.jl-half-btn.element {
+  border-color: #4ade80;
+  background: rgba(22, 163, 74, 0.25);
+  color: #bbf7d0;
+  font-weight: 700;
+}
+
+.jl-half-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* 모바일 가로(높이 440px 이하) 초슬림 컴팩트 모드 */
+@media (max-height: 460px) and (orientation: landscape) {
+  .jl-top-hud {
+    height: 34px;
+  }
+  .jl-hearthstone-fan {
+    min-height: 120px;
+    padding-top: 2px;
+  }
+  .jl-ability-card {
+    width: 90px;
+    height: 120px;
+  }
+  .jl-ability-card.is-compact {
+    width: 78px;
+    height: 104px;
+  }
+  .jl-turn-sidebar {
+    font-size: 10px;
+  }
+}
+
+/* 모바일 세로 모드 지원 */
+@media (max-width: 720px) and (orientation: portrait) {
+  .jl-table-main {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .jl-turn-sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    max-height: 150px;
+  }
+  .jl-sidebar-heroes {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .jl-active-pair-wrap {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =====================================================
+ *  캠페인 허브 & 모달
+ * ===================================================== */
+.jl-hub-backdrop {
+  min-height: 100vh;
+  padding: 16px 14px 36px;
+  overflow-y: auto;
+}
+
+.jl-hub-container {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.jl-hub-header {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.jl-hub-header h1 {
+  margin: 0;
+  font-size: 19px;
+  color: #fde68a;
+}
+
+.jl-hub-header p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.jl-hub-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jl-hub-section {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.jl-hub-section h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.jl-hero-select-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.jl-hero-pick-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  border-radius: 11px;
+  padding: 8px;
+  cursor: pointer;
+}
+
+.jl-hero-pick-card.is-selected {
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.jl-hero-mat-thumb {
+  width: 66px;
+  height: 66px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.jl-hero-pick-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.jl-hero-pick-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.jl-party-badge {
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.jl-hero-pick-meta small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.jl-hero-pick-stats {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  color: #fde68a;
+}
+
+.jl-scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.jl-scenario-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.jl-scenario-card.locked {
+  opacity: 0.55;
+}
+
+.jl-scenario-card.completed {
+  border-color: #22c55e;
+}
+
+.jl-sc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.jl-sc-step {
+  background: #b45309;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
+.jl-sc-stars {
+  color: #fbbf24;
+  font-size: 12px;
+}
+
+.jl-sc-done-badge {
+  margin-left: auto;
+  color: #86efac;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.jl-scenario-card h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.jl-sc-sub {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.jl-sc-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.jl-rule-badge {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.jl-sc-goal {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  flex: 1;
+}
+
+/* 버튼 & 모달 공통 */
+.jl-btn-primary {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.jl-btn-primary.small {
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+
+.jl-btn-primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.jl-btn-secondary {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.jl-btn-secondary.active {
+  border-color: #22c55e;
+  color: #86efac;
+}
+
+.jl-btn-mini {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.jl-btn-mini.active {
+  background: #b45309;
+  border-color: #fbbf24;
+}
+
+.jl-btn-mini.danger {
+  background: #7f1d1d;
+  border-color: #ef4444;
+}
+
+.jl-btn-mini:disabled {
+  opacity: 0.4;
+}
+
+.jl-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(5, 7, 14, 0.8);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.jl-modal-card {
+  background: var(--bg-panel);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  padding: 16px;
+  max-width: 720px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.jl-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.jl-modal-header h3 {
+  margin: 4px 0 0;
+  font-size: 16.5px;
+}
+
+.jl-modal-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.jl-modal-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 18px;
+}
+
+.jl-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.jl-tutorial-tips-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.jl-tutorial-goal-box {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #fde68a;
+}
+
+.jl-img-zoom-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.jl-img-zoom-box img {
+  max-width: min(360px, 90vw);
+  max-height: 75vh;
+  border-radius: 10px;
+}
+
+.jl-shop-hero-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jl-shop-gold {
+  font-size: 13px;
+  color: #fde68a;
+}
+
+.jl-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.jl-shop-item {
+  display: flex;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px;
+}
+
+.jl-shop-item-img {
+  width: 64px;
+  height: 92px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.jl-shop-item-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.jl-shop-item-info strong {
+  font-size: 12.5px;
+}
+
+.jl-shop-item-info small {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  flex: 1;
+}
+
+.jl-goal-pick-heroes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.jl-goal-hero-block h4 {
+  margin: 0 0 6px;
+}
+
+.jl-goal-cards-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.jl-goal-choice {
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 6px;
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.jl-goal-choice.selected {
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.jl-goal-choice img {
+  width: 100%;
+  border-radius: 6px;
+}
+
+.jl-goal-choice small {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.jl-log-list {
+  max-height: 55vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.jl-result-heroes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jl-result-hero-row {
+  background: var(--bg-card);
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12.5px;
+}
